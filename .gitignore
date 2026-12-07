@@ -1,0 +1,7 @@
+.env
+*.p8
+*.pem
+*.key
+__pycache__/
+.DS_Store
+node_modules/

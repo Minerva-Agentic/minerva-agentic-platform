@@ -1,0 +1,12 @@
+# Snowflake
+
+Account `TPRFGUJ-JNC76647`. Service user `N8N_SVC` (key-pair auth) with role `N8N_AGENT_ROLE`. Schema `MINERVA_AGENTIC.TEAM_SETUP`.
+
+The migrations here are the DDL the setup workflows ran, kept as scripts so they can be reviewed and replayed. **The base schema created before 2026-12-07 is not yet captured.** That covers the tables `REF_AREA`, `TEAM`, `TEAM_MEMBER`, `TEAM_REQUEST`, `AUDIT_EVENT`, `REF_ROLE_ACCESS`, `ACCESS_GRANT`, `OKTA_ACCOUNT`, `MINERVA_CONFIG` and `DATA_PRODUCT`, plus the environment-model tables. Next step: generate them with `SELECT GET_DDL('SCHEMA', 'MINERVA_AGENTIC.TEAM_SETUP')` and save the result as `000_base_schema.sql`.
+
+| File | Source workflow | Creates |
+|---|---|---|
+| `010_trial_mode.sql` | Trial Mode Setup (mPFpUXUwXGcVzmhH) | `NOTIFICATION_LOG`, trial config keys |
+| `020_change_management.sql` | Change Management Setup (Sm6DRqVauSLYBiLl) | `CHG_SEQ`, `CHANGE_REQUEST`, `ACCESS_GRANT_LOG`, `V_CHANGE_LIST`, `V_ACCESS_GRANTS_ACTIVE`, `V_TRIAL_SHOWCASE` |
+
+**Going live** means leaving trial mode: `UPDATE MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG SET CONFIG_VALUE='false' WHERE CONFIG_KEY='TRIAL_MODE';`. Only do this on Jamaal's instruction.

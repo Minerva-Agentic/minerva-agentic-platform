@@ -1,0 +1,105 @@
+# Minerva Agentic Workflow — Decision Log and Claude Code Handoff
+
+**Last updated:** 2026-12-07
+**Owner:** Jamaal Smith
+**Purpose:** a single record of the major design decisions made so far, the current state of the build, and what Claude Code should do to finalize the agentic workflow.
+
+**Read with:** `system-overview.md`, `environments.md`, `architecture.md` (diagrams), `policy-rules.md` (v1), `policy-optimizations.md` (v2 tiers), `org-changes.md` (OC register).
+
+---
+
+## 1. Major decisions
+
+| # | Decision | Date | Why / notes |
+|---|---|---|---|
+| DEC-01 | **Orchestration, not a swarm.** One Orchestrator agent calls specialist tools. | 2026-12-02 | Predictable control flow and auditability. |
+| DEC-02 | **Snowflake stands in for AWS SageMaker Unified Studio.** This is the only platform misalignment with Cargill. | 2026-12-02 | Available sandbox. |
+| DEC-03 | Four areas with one Git repo each: FOOD, SPEC, AGT, CORP (`minerva-food`, `-spec`, `-agt`, `-corp`) plus the control repo `minerva-teams`. | 2026-12-03 | Mirrors Cargill's organization. |
+| DEC-04 | Email format is `firstname_lastname@cargill.com`. | 2026-12-03 | User correction. |
+| DEC-05 | The subgroup matching agent has full autonomy. | 2026-12-03 | Agentic-first (OC-03). |
+| DEC-06 | Git is the paper trail. Agent PRs auto-merge after validation; human PRs are ingested by an HMAC-verified webhook. | 2026-12-04 | OC-04. The user merges anything the classifier blocks. |
+| DEC-07 | Persona access model: analysts and consumers read only; engineers can read and create schemas and tables (DEV); the data owner is team admin. Humans never get PROD write. | 2026-12-04 | Policy §1.6. |
+| DEC-08 | Members have no Snowflake accounts beforehand. Okta creates accounts automatically, and Snowflake is SSO-only (`MINERVA_SSO_ONLY`). | 2026-12-05 | OC-05. |
+| DEC-09 | The Orchestrator shows its plan and gets approval before acting (requireApproval on the write tools). It is published. | 2026-12-04/06 | User instruction. The v2 tier model (D-1) would relax this. Not yet adopted. |
+| DEC-10 | Policy rules come only from the Minerva Platform Policy PDF (v1), then are optimized for agentic-first (v2 tiers T0–T3). | 2026-12-06/07 | — |
+| DEC-11 | **Environments SBX → DEV → UAT → PROD.** Everything lands in SBX. SBX is for registration only, with no ingestion or design work. | 2026-12-07 | OC-08. |
+| DEC-12 | SBX → DEV and DEV → UAT promote **per item, automatically, at the moment of human approval**. Snowflake records the timestamp and approver (`PROMOTION_EVENT`). | 2026-12-07 | OC-09. |
+| DEC-13 | DEV → UAT requires both an **ingestion approver** and a **design approver**. | 2026-12-07 | OC-10. |
+| DEC-14 | UAT simulations auto-nominate for PROD. A human sets the PROD date and time, and the agent executes on schedule. | 2026-12-07 | OC-11. Simulation is a stub. |
+| DEC-15 | **Trial mode.** All platform emails go only to jdsmithwes@protonmail.com, with a `[TRIAL]` subject and an intended-recipients banner. The setting fails closed: only `TRIAL_MODE='false'` leaves trial mode. The user decides when to go live. | 2026-12-07 | OC-15. Okta emails are allowlisted the same way. |
+| DEC-16 | **SailPoint is replaced.** Grants are executed directly in Snowflake by the agent and recorded in `ACCESS_GRANT_LOG` (12-month expiry). | 2026-12-07 | OC-06. Assumption: Cargill's SailPoint can't support agentic approvals. |
+| DEC-17 | **ServiceNow is replaced** by in-platform change management: `CHANGE_REQUEST` records with CHG numbers, created and closed by agents, with Git and promotion evidence. A ServiceNow sync could come later. | 2026-12-07 | OC-12. |
+| DEC-18 | **Ingestion pipelines may be built and tested in DEV before GIS/Privacy assessments finish.** Assessment IDs gate the DEV → UAT ingestion sign-off. | 2026-12-07 | OC-13. Resolves Q-10 and D-5. |
+| DEC-19 | Atlan, Clarizen and similar systems are **stubs**: stored IDs and agent-drafted packs, no live integration. | 2026-12-07 | OC-17 / D-4. |
+| DEC-20 | Every deliberate departure from the human-first operating model is logged in `org-changes.md` (OC-nn). | 2026-12-07 | Standing rule for future work. |
+| DEC-21 | The platform design lives in its own repo, `minerva-agentic-platform`, separate from the team-record repos the agents write to. Claude Code finishes the build from here. | 2026-12-07 | Shareable with colleagues; version control for workflows and DDL. |
+
+**Open decisions:** D-1 (adopt T0/T1 autonomy), D-2 (who signs standing rules, and their expiry), D-3 (elevated write window), D-6 (role renames).
+
+---
+
+## 2. Current build inventory
+
+See [`../n8n/README.md`](../n8n/README.md) for every workflow ID and credential ID.
+
+**Snowflake:**
+- Account `TPRFGUJ-JNC76647`, service user `N8N_SVC` (key-pair auth), role `N8N_AGENT_ROLE`, schema `MINERVA_AGENTIC.TEAM_SETUP`.
+- Key tables:
+  - `TEAM`, `TEAM_MEMBER`, `DATA_PRODUCT`, `AUDIT_EVENT`, `MINERVA_CONFIG`
+  - `PROMOTION_GATE`, `PROMOTION_EVENT`, `SIMULATION_RUN`, `PROMOTION_SCHEDULE`, `APPROVER_ASSIGNMENT`
+  - `NOTIFICATION_LOG`, `CHANGE_REQUEST` (sequence `CHG_SEQ`), `ACCESS_GRANT_LOG`
+- Views: `V_PROMOTION_HISTORY`, `V_ENVIRONMENT_STATUS`, `V_CHANGE_LIST`, `V_ACCESS_GRANTS_ACTIVE`, `V_TRIAL_SHOWCASE`.
+- Config keys: `TRIAL_MODE`, `TRIAL_EMAIL`, `OKTA_EMAIL_ALLOWLIST`.
+
+**Okta:** org integrator-9977563, app `0oa1akse94fWzO9GB698`, group "Minerva Snowflake Users" `00g1aktmi36kbtXno698`.
+
+**GitHub:** org `Minerva-Agentic`. Area repos `minerva-food`, `minerva-spec`, `minerva-agt`, `minerva-corp`; control repo `minerva-teams`; this repo `minerva-agentic-platform`.
+
+**Demo flow:**
+1. Orchestrator chat (create a team or product) → lands in SBX.
+2. Approvals form (confirm, sign off, schedule PROD).
+3. Runner (automatic simulation and PROD promotion).
+4. Evidence: [TRIAL] emails and `V_TRIAL_SHOWCASE`.
+
+---
+
+## 3. Known gaps and caveats
+
+1. No end-to-end promotion has run yet. The first test is: Approvals form → team CORP_EHS → Confirm registration.
+2. SBX objects keep their legacy names (`CORP_EHS_DB`); the `_SBX` rename is deferred.
+3. The UAT simulation is a stub.
+4. The approvals form takes a typed email, not SSO, so it does not verify the approver's identity.
+5. `CHANGE_REQUEST.ACTUAL_START` is approximate (10 seconds before close), so implementation time is not truly measured.
+6. Grants made at team creation (Save Team → Provision Access) are not yet written to `ACCESS_GRANT_LOG`. Only promotion grants are.
+7. The DEV → UAT ingestion gate does not yet require assessment IDs (DEC-18 enforcement).
+8. Change records are created only at promotion. There are no pre-approval "Assess / Authorize / Scheduled" states yet. PROD schedules live in `PROMOTION_SCHEDULE`.
+9. The v2 tiers (APPROVAL_POLICY, evaluate_policy, split tools) are designed, not built.
+10. Grant expiry and revocation are recorded but not enforced (no reconciliation job yet).
+11. The base Snowflake DDL (pre-2026-12-07 tables) is not yet captured in `snowflake/migrations/`.
+12. n8n workflow JSON is not yet exported into `n8n/workflows/` (needs an n8n API key; see `scripts/export_n8n.sh`).
+
+---
+
+## 4. Handoff plan for Claude Code
+
+**Goal:** finish the build from this repo, close the gaps above, and keep n8n as the runtime.
+
+1. **Export and version.** Run `scripts/export_n8n.sh` to export all workflows into `n8n/workflows/`. Capture the base Snowflake DDL as `snowflake/migrations/000_base_schema.sql`.
+2. **Replace inline SQL string-building** in Code nodes with parameterized, tested modules where feasible. Add unit tests for the planning functions: Plan Promotion, Record Promotion, Notifier recipient resolution.
+3. **Close gaps 5–8:**
+   - Measure real start and end times.
+   - Log team-creation grants.
+   - Add the assessment-ID check at the DEV → UAT ingestion gate.
+   - Create change records at gate open and scheduling, with full state transitions.
+4. **Build the reconciliation job:** Git ↔ Snowflake ↔ grant log ↔ Okta drift, grant expiry and auto-revoke.
+5. **SSO for the approvals form**, so the approver is the authenticated user.
+6. **Decide D-1 / D-2 / D-3 / D-6 with Jamaal**, then implement v2 tiers if adopted. Log any new departures as OC entries.
+7. **Keep trial mode on** until Jamaal says the platform is ready for real testing. Going live = set `MINERVA_CONFIG.TRIAL_MODE = 'false'` and widen `OKTA_EMAIL_ALLOWLIST`.
+8. **Add n8n canvas screenshots** to `docs/diagrams/n8n/` for the portfolio walkthrough.
+
+**Guardrails Claude Code must keep:**
+- No human PROD write.
+- Humans are never added to Proc roles.
+- Trial mode fails closed.
+- Every agent action is logged.
+- Every organizational departure goes in the OC register.
