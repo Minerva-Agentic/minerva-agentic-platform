@@ -182,14 +182,16 @@ Platform access approval through SailPoint is no longer a hard stop in this desi
 
 ## 8. Decisions for Jamaal
 
-| # | Decision | Status |
+All decisions resolved 2026-12-07 (defaults accepted). "Decided" means approved to build, not yet built.
+
+| # | Decision | Resolution |
 |---|---|---|
-| D-1 | Adopt tiers T0/T1 so the Orchestrator acts without chat approval for DEV creation, metadata, Proc grants and standing-rule actions. | Open (default: Adopt) |
-| D-2 | Who signs standing rules in the sandbox, and their default expiry. | Open (default: Jamaal; 12 months) |
-| D-3 | Elevated write window and approver. | Open (default: 8h / DPM) |
-| D-4 | Treat Atlan and Clarizen as stubs. SailPoint and ServiceNow replaced in-platform (OC-06, OC-12). | Decided 2026-12-07 |
-| D-5 | Allow DEV ingestion development before GIS/Privacy assessments complete. | **Decided 2026-12-07: Allow in DEV; assessment IDs gate DEV → UAT (OC-13)** |
-| D-6 | Rename roles (Data Owner → Data Product Manager; Architect → Technical Analyst) and migrate CORP_EHS. | Open (default: Rename) |
+| D-1 | Adopt tiers T0/T1 so the Orchestrator acts without chat approval for DEV creation, metadata, Proc grants and standing-rule actions. | **Adopt.** The Orchestrator moves to the tier router; T0/T1 act-then-report, T2 one-click, T3 refuse. Relaxes the 2026-12-04 plan→approve→act rule for T0/T1 only; the hard guardrails (no PROD write, no humans in Proc roles, promote only via the Promoter) stay. |
+| D-2 | Who signs standing rules in the sandbox, and their default expiry. | **Jamaal signs; 12-month expiry.** |
+| D-3 | Elevated write window and approver. | **8h (max 24h), approved by the DPM, DEV only, auto-revoked.** |
+| D-4 | Treat Atlan and Clarizen as stubs. SailPoint and ServiceNow replaced in-platform (OC-06, OC-12). | **Decided 2026-12-07.** |
+| D-5 | Allow DEV ingestion development before GIS/Privacy assessments complete. | **Decided 2026-12-07: Allow in DEV; assessment IDs gate DEV → UAT (OC-13).** |
+| D-6 | Rename roles (Data Owner → Data Product Manager; Architect → Technical Analyst) and migrate CORP_EHS. | **Rename.** Migrate CORP_EHS. |
 
 ---
 

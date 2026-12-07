@@ -17,7 +17,7 @@ This repo holds the design and code for the Minerva agentic platform. Runtime is
   - Promote only through the Environment Promoter.
   - Every promotion writes `PROMOTION_EVENT`, `CHANGE_REQUEST` and `ACCESS_GRANT_LOG`.
 - **Snowflake is the only platform deviation** (it stands in for AWS SageMaker Unified Studio). Policy rules come from the Minerva Platform Policy.
-- The Orchestrator uses **plan → approve → act**: it shows the plan and waits for approval before any write. Do not relax this unless decision D-1 is approved.
+- **Autonomy tiers (D-1 adopted 2026-12-07).** The Orchestrator moves from "always plan → approve → act" to a tier router: T0 (read-only, DEV containers, metadata, Proc grants) and T1 (standing-approved rules) act then report with a revoke option; T2 (PROD, elevated write, Confidential/Restricted, PI, exceptions) is one-click human approval; T3 is refused. The hard guardrails below are unchanged and never relaxed by any tier. Until the tier router is built, keep the current plan → approve → act behavior.
 
 ## Secrets
 Never commit secrets. This applies to the Snowflake private key, Okta API token, GitHub token and webhook secret, the Anthropic key, Gmail OAuth, and any n8n API key. Credential **IDs** in n8n exports are fine. Use `.env` locally and keep `.env.example` current.

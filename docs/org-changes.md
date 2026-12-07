@@ -20,7 +20,7 @@
 | OC-04 | Git as system of record, agent PRs auto-merge after validation | Manual record keeping, reviewer-merged changes | Implemented | 2026-12-04 |
 | OC-05 | Identity on demand via Okta + SSO-only Snowflake | Pre-provisioned platform accounts | Implemented | 2026-12-05 |
 | OC-06 | Access grants executed directly in Snowflake by the agent, logged in `ACCESS_GRANT_LOG` | SailPoint request → reviewer → role assignment | Implemented (promotion grants) | 2026-12-07 |
-| OC-07 | Policy-as-code approvals and autonomy tiers (T0–T3) | Per-request human approval | Designed | 2026-12-07 |
+| OC-07 | Policy-as-code approvals and autonomy tiers (T0–T3) | Per-request human approval | Decided (D-1) | 2026-12-07 |
 | OC-08 | Sandbox is registration-only | Sandbox as a build area | Implemented | 2026-12-07 |
 | OC-09 | Per-item promotion at the moment of human approval | Batched releases / scheduled CAB | Implemented | 2026-12-07 |
 | OC-10 | Two named approvers for DEV → UAT (ingestion + design) | Single release sign-off | Implemented | 2026-12-07 |
@@ -29,15 +29,15 @@
 | OC-13 | Ingestion pipeline testing in DEV before GIS/Privacy assessments finish | Block all development until assessments complete | Decided (gate check not built) | 2026-12-07 |
 | OC-14 | Notifications are automatic for every agent action | People chasing status | Implemented | 2026-12-07 |
 | OC-15 | Trial mode: all platform communications routed to the demo owner | n/a (go-live safety control) | Implemented | 2026-12-07 |
-| OC-16 | Role renames: Data Owner → Data Product Manager; Architect → Technical Analyst | Legacy role names | Designed | 2026-12-07 |
+| OC-16 | Role renames: Data Owner → Data Product Manager; Architect → Technical Analyst | Legacy role names | Decided (D-6) | 2026-12-07 |
 | OC-17 | External enterprise systems (Atlan, Clarizen) treated as stubs | Manual entry into each system | Decided | 2026-12-07 |
-| OC-18 | Data product intake by conversation, not a 20-field form | Minerva Central intake form + Intake & Discovery queue | Proposed | 2026-12-07 |
-| OC-19 | Verify, don't attest: PII/prohibited detection by profiling the actual source | Self-declared classification on a form | Proposed | 2026-12-07 |
-| OC-20 | Continuous re-screening on schema/data drift, with auto-quarantine | Point-in-time intake review | Proposed | 2026-12-07 |
-| OC-21 | Column-level lineage derived from the pipeline, with reverse-lineage and retention propagation | Declared domains/source fields on a form | Proposed | 2026-12-07 |
-| OC-22 | Compliance as code: enforced promotion gates + live posture view + retention jobs | Filled form plus a reviewer's memory | Proposed | 2026-12-07 |
+| OC-18 | Data product intake by conversation, not a 20-field form | Minerva Central intake form + Intake & Discovery queue | Decided (D-7, D-14) | 2026-12-07 |
+| OC-19 | Verify, don't attest: PII/prohibited detection by profiling the actual source | Self-declared classification on a form | Decided (D-11) | 2026-12-07 |
+| OC-20 | Continuous re-screening on schema/data drift, with auto-quarantine | Point-in-time intake review | Decided (D-12) | 2026-12-07 |
+| OC-21 | Column-level lineage derived from the pipeline, with reverse-lineage and retention propagation | Declared domains/source fields on a form | Decided (D-13) | 2026-12-07 |
+| OC-22 | Compliance as code: enforced promotion gates + live posture view + retention jobs | Filled form plus a reviewer's memory | Decided | 2026-12-07 |
 
-Entries OC-18 to OC-22 come from the data product registration design (`product-intake-design.md`, `intake-optimization-pass2.md`). OC-19 to OC-22 are the agentic-unique core; OC-18 is a convenience layer.
+Entries OC-18 to OC-22 come from the data product registration design (`product-intake-design.md`, `intake-optimization-pass2.md`). OC-19 to OC-22 are the agentic-unique core; OC-18 is a convenience layer. All open decisions were resolved to their defaults on 2026-12-07; "Decided" statuses mean approved to build, not yet built.
 
 ---
 

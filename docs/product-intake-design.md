@@ -126,12 +126,14 @@ Estimated effort: steps 1–5 are one working session in Claude Code; 6–7 a se
 
 ## 7. Decisions for Jamaal
 
-| # | Decision | Default |
+All resolved 2026-12-07 (defaults accepted).
+
+| # | Decision | Resolution |
 |---|---|---|
-| D-7 | Replace the four-step intake form entirely with the agent conversation, or keep the form as an alternative path that pre-fills from the same `PRODUCT_INTAKE` record? | Replace; keep `V_PRODUCT_INTAKE` so stakeholders can still see a "form view" |
-| D-8 | Should GIS/Privacy assessment IDs be **requested** at registration (optional) or only at the DEV → UAT gate? | Optional at registration, required at the gate (OC-13) |
-| D-9 | Classification proposals: may the agent auto-confirm **Internal** with no PI, or must a human confirm every classification? | Auto-confirm Internal/no-PI (T-05) |
-| D-10 | Source of truth for `SOURCE_REGISTRY`: seed by hand for the demo, or import the "Minerva Source Systems" list from Minerva Central? | Seed by hand (5–10 sources) |
+| D-7 | Replace the four-step intake form entirely with the agent conversation, or keep the form as an alternative path? | **Replace; keep `V_PRODUCT_INTAKE`** so stakeholders still see a "form view". |
+| D-8 | GIS/Privacy assessment IDs requested at registration or only at the DEV → UAT gate? | **Optional at registration, required at the gate (OC-13).** |
+| D-9 | May the agent auto-confirm **Internal** with no PI? | **Yes, auto-confirm Internal/no-PI (T-05).** |
+| D-10 | Seed `SOURCE_REGISTRY` by hand or import the Minerva source list? | **Seed by hand (5–10 sources).** |
 
 ---
 

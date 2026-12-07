@@ -99,10 +99,10 @@ This unlocks three things a human-maintained lineage table cannot:
 - **OC-21 Lineage from the pipeline.** Column-level lineage derived from MEF models / `ACCESS_HISTORY`, with reverse-lineage impact and retention propagation. Replaces declared domains/source fields.
 - **OC-22 Compliance as code.** Promotion gates check evidence programmatically; a live posture view and retention jobs replace the filled-form-plus-memory model.
 
-### Decisions
-| # | Decision | Default |
+### Decisions — all resolved 2026-12-07 (defaults accepted)
+| # | Decision | Resolution |
 |---|---|---|
-| D-11 | May the agent profile **actual source data** (read-only, metadata-only logging, no value egress) to verify PII/prohibited, and in which environment? | Yes; in DEV against the real source, under `_PROC`, metadata-only |
-| D-12 | On a new prohibited-data hit at re-screen: **auto-quarantine** (block + revoke consumer read) or alert-only? | Auto-quarantine in DEV/UAT; alert-only is not enough for prohibited data |
-| D-13 | Lineage source: parse **MEF/dbt models**, read Snowflake **`ACCESS_HISTORY`/`OBJECT_DEPENDENCIES`**, or both? | Both — models for intent, `ACCESS_HISTORY` for ground truth |
-| D-14 | Keep the pass-1 conversation, or let the existing Minerva form feed the same `PRODUCT_INTAKE` record and spend the build effort on A–D? | Keep a thin conversation; invest in A–D |
+| D-11 | May the agent profile **actual source data** to verify PII/prohibited, and where? | **Yes; in DEV against the real source, under `_PROC`, read-only, metadata-only logging, no value egress.** |
+| D-12 | On a new prohibited-data hit at re-screen: auto-quarantine or alert-only? | **Auto-quarantine in DEV/UAT** (block promotion + revoke consumer read), then escalate. |
+| D-13 | Lineage source: MEF/dbt models, Snowflake `ACCESS_HISTORY`, or both? | **Both** — models for intent, `ACCESS_HISTORY` for ground truth. |
+| D-14 | Keep the pass-1 conversation, or let the form feed `PRODUCT_INTAKE` and invest in A–D? | **Keep a thin conversation; invest the build effort in A–D.** |

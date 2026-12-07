@@ -33,8 +33,10 @@
 | DEC-19 | Atlan, Clarizen and similar systems are **stubs**: stored IDs and agent-drafted packs, no live integration. | 2026-12-07 | OC-17 / D-4. |
 | DEC-20 | Every deliberate departure from the human-first operating model is logged in `org-changes.md` (OC-nn). | 2026-12-07 | Standing rule for future work. |
 | DEC-21 | The platform design lives in its own repo, `minerva-agentic-platform`, separate from the team-record repos the agents write to. Claude Code finishes the build from here. | 2026-12-07 | Shareable with colleagues; version control for workflows and DDL. |
+| DEC-22 | Data product registration focuses on three agentic-unique wins — verify-don't-attest PII detection, continuous re-screening, pipeline-derived lineage — plus compliance-as-code gates. The conversational intake is a thin convenience layer. | 2026-12-07 | OC-18..22. The form could feed the same record; the build effort goes to safety, compliance and lineage. |
+| DEC-23 | All open decisions resolved to their defaults: D-1 adopt T0/T1 tiers; D-2 Jamaal signs standing rules (12-month expiry); D-3 elevated write 8h/DPM; D-6 rename roles; D-7..D-14 per the intake docs. | 2026-12-07 | Jamaal: "keep the defaults for all open questions." |
 
-**Open decisions:** D-1 (adopt T0/T1 autonomy), D-2 (who signs standing rules, and their expiry), D-3 (elevated write window), D-6 (role renames).
+**Open decisions:** none. All resolved to defaults on 2026-12-07 (DEC-23). D-1 adopting the T0/T1 tiers relaxes plan→approve→act for T0/T1 actions only; the hard guardrails are unchanged. These are approved to build, not yet built.
 
 ---
 
