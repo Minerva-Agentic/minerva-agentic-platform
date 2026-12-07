@@ -31,6 +31,13 @@
 | OC-15 | Trial mode: all platform communications routed to the demo owner | n/a (go-live safety control) | Implemented | 2026-12-07 |
 | OC-16 | Role renames: Data Owner → Data Product Manager; Architect → Technical Analyst | Legacy role names | Designed | 2026-12-07 |
 | OC-17 | External enterprise systems (Atlan, Clarizen) treated as stubs | Manual entry into each system | Decided | 2026-12-07 |
+| OC-18 | Data product intake by conversation, not a 20-field form | Minerva Central intake form + Intake & Discovery queue | Proposed | 2026-12-07 |
+| OC-19 | Verify, don't attest: PII/prohibited detection by profiling the actual source | Self-declared classification on a form | Proposed | 2026-12-07 |
+| OC-20 | Continuous re-screening on schema/data drift, with auto-quarantine | Point-in-time intake review | Proposed | 2026-12-07 |
+| OC-21 | Column-level lineage derived from the pipeline, with reverse-lineage and retention propagation | Declared domains/source fields on a form | Proposed | 2026-12-07 |
+| OC-22 | Compliance as code: enforced promotion gates + live posture view + retention jobs | Filled form plus a reviewer's memory | Proposed | 2026-12-07 |
+
+Entries OC-18 to OC-22 come from the data product registration design (`product-intake-design.md`, `intake-optimization-pass2.md`). OC-19 to OC-22 are the agentic-unique core; OC-18 is a convenience layer.
 
 ---
 
@@ -125,3 +132,29 @@
 
 ### OC-17 Enterprise systems as stubs
 - Atlan and Clarizen are represented by stored IDs and agent-drafted packs in Snowflake (decision D-4). SailPoint and ServiceNow were originally stubs too; OC-06 and OC-12 replaced them with working in-platform equivalents.
+
+### OC-18 Intake by conversation, not form
+- **Human-first:** ~20 typed fields across a four-step form, then a wait in the Intake & Discovery queue.
+- **Agentic-first:** an 8-question conversation where the agent looks up what exists, proposes what it can infer, and asks only for business intent and accountability; the intake record (`PRODUCT_INTAKE`) is still produced and still gates promotion.
+- **Control:** every inferred value is shown with its source in the plan; Confidential/Restricted, PI and prohibited-data hits always need explicit human confirmation.
+- **Note:** convenience layer, not the agentic core (see OC-19..22). A form could feed the same record.
+
+### OC-19 Verify, don't attest (private data safety)
+- **Human-first:** the requestor declares classification and PI on a form, from memory; undeclared or unknown PII slips through. A form cannot read the data.
+- **Agentic-first:** a deterministic profiler runs read-only against the actual source columns and compares found PII/prohibited data to what was declared, before registration and before each promotion. Prohibited hit → block and route to the human exception path (GIS + Privacy).
+- **Control:** runs under the `_PROC` service identity; logs only metadata (column, detector, match rate, row count) — never raw values, never egress. The exception decision stays human (PD-03).
+
+### OC-20 Continuous re-screening (private data safety)
+- **Human-first:** intake is point-in-time; source drift adds a PII column that no one re-reviews until, maybe, an annual review.
+- **Agentic-first:** the screen is bound to the product and re-runs on every ingestion/schema change. A new prohibited column auto-quarantines the product (block promotion, revoke consumer read in DEV/UAT) and escalates.
+- **Control:** AC-11 continuous monitoring; every re-screen writes a dated result.
+
+### OC-21 Lineage from the pipeline (data lineage)
+- **Human-first:** "Data Domains" and "Source System" typed on a form — coarse, self-reported, stale.
+- **Agentic-first:** column-level lineage derived from the MEF/dbt models and/or Snowflake `ACCESS_HISTORY`/`OBJECT_DEPENDENCIES` after each run, stored in `LINEAGE_EDGE` and refreshed per run. Enables reverse-lineage impact analysis (a prohibited source column → every downstream product and consumer), retention propagation (L-02), and access provenance.
+- **Control:** correct by construction because it is read from the code and run history, not declared.
+
+### OC-22 Compliance as code (legal compliance)
+- **Human-first:** compliance = a filled form plus a reviewer's memory; evidence scattered and point-in-time.
+- **Agentic-first:** each required artifact (classification, PI tags, prohibited screen clean-or-exception-ID, retention code, GIS/privacy assessment IDs) is checked programmatically at the promotion gate; a live `V_COMPLIANCE_POSTURE` view flags drift; retention jobs purge/anonymize on `RETENTION_CODE`.
+- **Control:** the change record carries the evidence; missing evidence blocks promotion with a reason.
