@@ -40,7 +40,7 @@ Every deliberate departure from the current operating model is logged in [`docs/
 
 | Path | Contents |
 |---|---|
-| `docs/` | Design docs: decision log and handoff, environments, policy rules (v1), agentic-first optimizations (v2), org-change register, system overview |
+| `docs/` | Design docs: architecture diagrams, workflow diagrams, decision log and handoff, environments, policy rules (v1), agentic-first optimizations (v2), org-change register, system overview |
 | `n8n/` | Index of the n8n workflows and the agent. Exported workflow JSON goes in `n8n/workflows/` (see `scripts/export_n8n.sh`) |
 | `snowflake/migrations/` | DDL for the environment model, trial mode and change management |
 | `scripts/` | Utility scripts (n8n export) |
@@ -58,6 +58,8 @@ Every deliberate departure from the current operating model is logged in [`docs/
 
 ## Where to start reading
 
-1. [`docs/decisions-and-handoff.md`](docs/decisions-and-handoff.md): decisions, inventory, known gaps, next steps
-2. [`docs/environments.md`](docs/environments.md): the SBX → DEV → UAT → PROD lifecycle
-3. [`docs/org-changes.md`](docs/org-changes.md): what changes organizationally, and why
+1. [`docs/architecture.md`](docs/architecture.md): **visual guide** — system context, the approve → promote flow, environment lifecycle, trial mode, data model
+2. [`docs/workflows.md`](docs/workflows.md): every n8n workflow, node by node
+3. [`docs/decisions-and-handoff.md`](docs/decisions-and-handoff.md): decisions, inventory, known gaps, next steps
+4. [`docs/environments.md`](docs/environments.md): the SBX → DEV → UAT → PROD lifecycle
+5. [`docs/org-changes.md`](docs/org-changes.md): what changes organizationally, and why
