@@ -41,7 +41,7 @@ Minerva's convention names objects across many AWS accounts (lakehouse `lh1`, co
 
 | Contributor | Meaning | Values / rule | Registration bucket |
 |---|---|---|---|
-| `OWNING_ENTITY` | Smallest accountable group owning the data (Enterprise, Function, Subgroup) | Lowercase; defaults to the team (`corp_ehs`). The data owner may choose a higher level. | INFER → CONFIRM |
+| `OWNING_ENTITY` | Smallest accountable group owning the data (Enterprise, Function, Subgroup) | Lowercase code from the owning-entity list (`V_OWNING_ENTITY`, DEC-28); defaults to the team (`corp_ehs`). The data owner may choose an entity above the team (a function, or the enterprise, e.g. `corp`). | INFER → CONFIRM (menu) |
 | `PRODUCT_NAME` | Standardized data product name | Lowercase `[a-z][a-z0-9_]*`; no env words, no owning-entity repeat. Same value as `SHORT_NAME`. | INFER → CONFIRM |
 | `DATA_LAYER` | Minerva layer | `curated`, `serving`, `internal` (products); `raw`, `raw_serving` (sources). A product may have several. | INFER → CONFIRM |
 | `PURPOSE` | Why a serving schema/warehouse exists | Short lowercase token, e.g. `reporting` | **ASK**, only if `serving` is a layer |
@@ -167,7 +167,7 @@ Added to the intake design (`product-intake-design.md` §4–5):
 | `SOURCE_IDS` (array) | `DATA_PRODUCT` (already planned) | links to registry rows |
 | `SOURCES_UNKNOWN` (boolean) | `DATA_PRODUCT` | Q5 — "not sure yet" is allowed |
 | `RESOLVED_NAMES` (variant) | `DATA_PRODUCT` | DERIVE — database, schemas, roles and warehouse per environment, computed at registration and shown in the plan |
-| `REF_SUBGROUP_ABBR` | new reference table | seeded from the Minerva abbreviations list |
+| `REF_OWNING_ENTITY` / `V_OWNING_ENTITY` | migration 033 (DEC-28; replaces the planned `REF_SUBGROUP_ABBR`) | enterprises seeded; teams added by the view; functions by a steward; later loaded from the Minerva abbreviations list |
 
 `RESOLVED_NAMES` is the single source the Environment Promoter reads; it never builds names itself.
 
@@ -179,7 +179,7 @@ The agent validates at registration; the Git validator (`validate_minerva.py`) r
 
 1. Every token lowercase `[a-z0-9_]`, starting with a letter; no double underscores.
 2. `PRODUCT_NAME` contains no environment token (`snd`, `dev`, `qa`, `stg`, `prd`, `prod`, `uat`) and does not repeat `OWNING_ENTITY`.
-3. `SUBGROUP` exists in `REF_SUBGROUP_ABBR`.
+3. `OWNING_ENTITY` is the team or an entity above it in `V_OWNING_ENTITY`.
 4. `SRC_SYS_NAME` + `SRC_SYS_INSTANCE` exist in `SOURCE_REGISTRY` (a new source is added to the registry first, as a proposal the human confirms).
 5. `serving` in `DATA_LAYERS` ⇒ `SERVING_PURPOSE` present.
 6. `RESOLVED_NAMES` matches the patterns in §4 and does not collide with an existing object.
@@ -205,7 +205,7 @@ Done as one migration run by the agent (Proc identity, never a human), with a `C
 ## 9. Open items
 
 1. Full convention text from SharePoint (the clipped tails), then replace the interim `_[DATA_LAYER]` tails.
-2. Seed `REF_SUBGROUP_ABBR` from the Minerva `abbreviations.yaml` list, and read the `data_product_name.yaml` best practices (both are on internal Git, not accessible from here).
+2. Load functions and official subgroup abbreviations into `REF_OWNING_ENTITY` from the Minerva `abbreviations.yaml` list, and read the `data_product_name.yaml` best practices (both are on internal Git, not accessible from here).
 3. Confirm the persona suffix list against the governance-approved personas.
 
 ---
@@ -214,15 +214,16 @@ Done as one migration run by the agent (Proc identity, never a human), with a `C
 
 | Piece | Where | State |
 |---|---|---|
-| Naming logic (normalize, resolve, DDL, persona grants, source list) | `n8n/lib/naming.js`, tests in `n8n/lib/naming.test.js` (`node --test n8n/lib/naming.test.js`, 18 tests) | Built; pasted into Code nodes by `scripts/build_n8n_code.py` |
+| Naming logic (normalize, resolve, DDL, persona grants, source list) | `n8n/lib/naming.js`, tests in `n8n/lib/naming.test.js` (`node --test n8n/lib/naming.test.js`, 20 tests) | Built; pasted into Code nodes by `scripts/build_n8n_code.py` |
 | Columns, `SOURCE_REGISTRY`, `V_PRODUCT_NAMES`, tags | `snowflake/migrations/030_product_naming.sql` (`xV2asiUCEI1mjBos`) | Run |
-| Controlled source list (DEC-26) | `SOURCE_CATALOG` in `naming.js` → `REF_SOURCE_SYSTEM` (migration 031) | Built; migration awaiting run |
+| Controlled source list (DEC-26) | `SOURCE_CATALOG` in `naming.js` → `REF_SOURCE_SYSTEM` (migration 031) | Run 2026-12-07 |
 | Registration inputs (owning entity, layers, serving purpose, sources) | Register Data Product `fOP01ezdzo52p1vv`; Team Setup Form `xcqiTr7S0PgYhIdf` (pull-downs); Git Ingest `eHLR7UuDqlnOq5EW` (`product.json` `snowflake` block) | Published (Form saved but unpublished, as before) |
 | Empty `…_SND` database at registration | Product Provisioner `LUgsiwXiDn1qEE6G` | Published |
 | DEV/QA/PRD from `RESOLVED_NAMES` + persona grants (DEC-27) | Environment Promoter `Fg7CyhoABAuDTlgG` | Published |
 | Area-repo records | Git Publisher `TmHY0z2rNeodo0mw` writes names into `product.json` `snowflake` (free-form, so the area-repo validator is unchanged) | Published |
-| Orchestrator questions + source list | Agent `RVqlQfj4LvQ8SDLP` | Draft validated; publish needs approval |
-| Rename of existing objects (§8) and new Access Provisioner | Naming Migration `t9HIyvUyFSEzpedK` (031/032); `n8n/lib/nodes/access.plan_access.js` | Built; run needs approval |
+| Owning-entity list (DEC-28) | `REF_OWNING_ENTITY` / `V_OWNING_ENTITY` (migration 033); `owningEntityChoices` in `naming.js`; Lookup `vr24fZZS2mVQKW9H` returns each team's choices; Register, Form, Git Ingest and Provisioner check against it | Run and published 2026-12-07 (Form saved, unpublished) |
+| Orchestrator questions + source list | Agent `RVqlQfj4LvQ8SDLP` | Published 2026-12-07, including the owning-entity menu |
+| Rename of existing objects (§8) and new Access Provisioner | Naming Migration `t9HIyvUyFSEzpedK` (031/032); `n8n/lib/nodes/access.plan_access.js` | Run 2026-12-07 |
 
 ### Source list (DEC-26)
 

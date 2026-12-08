@@ -1,8 +1,8 @@
 -- 031_source_catalog_and_rename.sql
 -- GENERATED from n8n/lib/nodes/migration.plan.js (+ n8n/lib/naming.js) by scripts/build_n8n_code.py. Do not edit by hand.
--- Run by the n8n workflow "Minerva – Naming Migration (031/032)" (t9HIyvUyFSEzpedK) as N8N_SVC / N8N_AGENT_ROLE,
--- which also writes CHANGE_REQUEST, AUDIT_EVENT and ACCESS_GRANT_LOG. Phase 031: source catalog + D-6 persona map.
--- Phase 032: DEC-24 rename of the CORP_EHS sandbox objects (decision C). Statements run one by one, in order.
+-- Run by the n8n workflow "Minerva – Naming Migration" (t9HIyvUyFSEzpedK) as N8N_SVC / N8N_AGENT_ROLE,
+-- which also writes CHANGE_REQUEST and AUDIT_EVENT (and ACCESS_GRANT_LOG for 032). Statements run one by one, in order.
+-- Phase 031: source catalog + D-6 persona map. Phase 032: DEC-24 rename of the CORP_EHS sandbox objects (decision C).
 
 -- [031 / ddl]
 CREATE TABLE IF NOT EXISTS MINERVA_AGENTIC.TEAM_SETUP.REF_SOURCE_SYSTEM (SRC_SYS_CODE VARCHAR(50) NOT NULL PRIMARY KEY, DISPLAY_NAME VARCHAR(200) NOT NULL, CATEGORY VARCHAR(50) NOT NULL, SOURCE_KIND VARCHAR(10) NOT NULL, ALIASES ARRAY, IS_ACTIVE BOOLEAN DEFAULT TRUE, NOTE VARCHAR(500), UPDATED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP()) COMMENT = 'Minerva source platforms offered at registration; SRC_SYS_CODE is the abbreviation used in LH_ schema names (n8n/lib/naming.js SOURCE_CATALOG)';

@@ -10,7 +10,7 @@ const parseJ = v => { if (v == null || v === '') return null; if (typeof v !== '
 const others = (parseJ(p.OTHER_BASES) || []).map(a => tok(a[0]) + '_' + tok(a[1]));
 const norm = normalizeRegistration({
   teamName: p.TEAM_NAME, areaCode: p.AREA_CODE, displayName: p.SHORT_NAME, keepName: true,
-  owningEntity: p.OWNING_ENTITY, dataLayers: parseJ(p.DATA_LAYERS) || [], servingPurpose: p.SERVING_PURPOSE,
+  owningEntity: p.OWNING_ENTITY, owningEntityLevel: p.OWNING_ENTITY_LEVEL, dataLayers: parseJ(p.DATA_LAYERS) || [], servingPurpose: p.SERVING_PURPOSE,
   sources: parseJ(p.SOURCES_JSON) || [], existingBases: others, sourcesTrusted: true,
 });
 if (norm.errors.length) throw new Error('Cannot name ' + p.PRODUCT_NAME + ': ' + norm.errors.join(' '));

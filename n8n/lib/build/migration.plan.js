@@ -1,5 +1,6 @@
 // Minerva – Naming Migration › Migration SQL
 // 031: source catalog (REF_SOURCE_SYSTEM, from SOURCE_CATALOG), D-6 persona map.
+// 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
 // 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
 //   CORP_EHS_WH -> CORP_EHS_SND_WH, CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER,
 //   CORP_EHS_ENGINEER -> CORP_EHS_SND_DATAENGINEER, CORP_EHS_OWNER retired
@@ -157,21 +158,88 @@ function fromCatalog(sys, inst, cdp, label) {
   };
 }
 
+// ---- Owning entity (DEC-28) ----------------------------------------------
+// The controlled owning-entity list lives in Snowflake (REF_OWNING_ENTITY, read
+// through V_OWNING_ENTITY, which adds every active team as a SUBGROUP). Levels:
+// ENTERPRISE (the area: FOOD, SPEC, AGT, CORP) > FUNCTION (optional, steward-
+// added) > SUBGROUP (the team). A team may choose its own subgroup or any entity
+// above it, never a sibling's. Rows: { code, name, level, parent, aliases } or the
+// view's columns (ENTITY_CODE, DISPLAY_NAME, ENTITY_LEVEL, PARENT_CODE, ALIASES).
+const ENTITY_LEVELS = ['ENTERPRISE', 'FUNCTION', 'SUBGROUP'];
+const AREA_NAMES = { food: 'Food', spec: 'Specialized', agt: 'Ag&Trade', corp: 'Corporate Functions' };
+
+function entityRow(r) {
+  const g = k => (r[k] !== undefined ? r[k] : r[k.toUpperCase()]);
+  const pick = (a, b) => { const v = g(a); return v !== undefined && v !== null ? v : g(b); };
+  const aliases = parseList(pick('aliases', 'ALIASES')) || [];
+  return {
+    code: tok(pick('code', 'entity_code')),
+    name: String(pick('name', 'display_name') || ''),
+    level: String(pick('level', 'entity_level') || '').toUpperCase(),
+    parent: tok(pick('parent', 'parent_code')),
+    aliases: aliases.map(tok).filter(Boolean),
+  };
+}
+
+// Choices for one team, from its subgroup up to its enterprise. Works without a
+// list (team + area), so callers that have not loaded it keep the old behavior.
+function owningEntityChoices(teamName, areaCode, entities) {
+  const team = tok(teamName), area = tok(areaCode);
+  const rows = (Array.isArray(entities) ? entities : []).map(entityRow).filter(r => r.code && ENTITY_LEVELS.includes(r.level));
+  const byCode = new Map(rows.map(r => [r.code, r]));
+  const areaRow = () => ({ code: area, name: AREA_NAMES[area] || area.toUpperCase(), level: 'ENTERPRISE', parent: '', aliases: [tok(AREA_NAMES[area] || '')].filter(Boolean) });
+  const out = [], seen = new Set();
+  let cur = team ? (byCode.get(team) || { code: team, name: String(teamName).toUpperCase(), level: 'SUBGROUP', parent: area,
+    aliases: area && team.indexOf(area + '_') === 0 ? [team.slice(area.length + 1)] : [] }) : null;
+  while (cur && !seen.has(cur.code)) {
+    seen.add(cur.code);
+    out.push(cur);
+    cur = cur.parent ? (byCode.get(cur.parent) || (cur.parent === area ? areaRow() : null)) : null;
+  }
+  if (area && !seen.has(area)) out.push(byCode.get(area) || areaRow());
+  return out;
+}
+
+// Match what a user typed ("corp", "Corporate Functions", "ehs",
+// "Enterprise: corp - Corporate Functions") to one of the choices.
+function matchOwningEntity(raw, choices) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return null;
+  const noLabel = s.replace(/^[A-Za-z ]+:\s*/, '');
+  const head = noLabel.split(/\s+[-\u2013\u2014(]\s*/)[0];
+  for (const c of [tok(s), tok(noLabel), tok(head)].filter(Boolean)) {
+    const hit = choices.find(x => x.code === c || tok(x.name) === c || x.aliases.includes(c));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+const describeEntity = c => c.code + ' (' + c.level.toLowerCase() + (c.name ? ': ' + c.name : '') + ')';
+
 // Validate and normalize what registration collects. Pure; no I/O.
-// ctx: { teamName, areaCode, displayName, owningEntity, dataLayers, servingPurpose, sources, existingBases, keepName, sourcesTrusted }
+// ctx: { teamName, areaCode, displayName, owningEntity, owningEntities, owningEntityLevel, dataLayers, servingPurpose, sources, existingBases, keepName, sourcesTrusted }
 // sourcesTrusted: sources come from SOURCE_REGISTRY (already checked at registration).
 function normalizeRegistration(ctx) {
   const errors = [], warnings = [];
   const team = tok(ctx.teamName);
   const area = tok(ctx.areaCode);
 
-  // Owning entity: the team (default) or its enterprise/function. Other values
-  // need the Minerva subgroup list (REF_SUBGROUP_ABBR), which is not loaded yet.
-  const oe = tok(ctx.owningEntity) || team;
-  let owningEntityLevel = null;
-  if (oe === team) owningEntityLevel = 'SUBGROUP';
-  else if (area && oe === area) owningEntityLevel = 'FUNCTION';
-  else errors.push('Owning entity "' + oe + '" must be the team (' + team + ')' + (area ? ' or its enterprise/function (' + area + ')' : '') + '.');
+  // Owning entity: the team (default) or an entity above it on the owning-entity
+  // list (ctx.owningEntities). ctx.owningEntityLevel marks a stored value that was
+  // checked when it was registered (Provisioner), so it is kept as is.
+  const choices = owningEntityChoices(ctx.teamName, ctx.areaCode, ctx.owningEntities);
+  const rawOe = String(ctx.owningEntity == null ? '' : ctx.owningEntity).trim();
+  const storedLevel = String(ctx.owningEntityLevel || '').toUpperCase();
+  let oe = team, owningEntityLevel = (choices[0] && choices[0].level) || 'SUBGROUP';
+  if (rawOe) {
+    const hit = matchOwningEntity(rawOe, choices);
+    if (hit) { oe = hit.code; owningEntityLevel = hit.level; }
+    else if (ENTITY_LEVELS.includes(storedLevel)) { oe = tok(rawOe); owningEntityLevel = storedLevel; }
+    else {
+      oe = tok(rawOe); owningEntityLevel = null;
+      errors.push('Owning entity "' + rawOe + '" is not on the owning-entity list for ' + team + '. Choose one of: ' + choices.map(describeEntity).join('; ') + '.');
+    }
+  }
 
   // Product name token: drop leading words that repeat the owning entity or team.
   let words = tok(ctx.displayName).split('_').filter(Boolean);
@@ -235,6 +303,7 @@ function normalizeRegistration(ctx) {
 
   return {
     errors, warnings, team, owningEntity: oe, owningEntityLevel, product,
+    owningEntityChoices: choices.map(c => ({ code: c.code, name: c.name, level: c.level })),
     dataLayers, servingPurpose, sources, sourcesUnknown: sources.length === 0, dbBase,
   };
 }
@@ -402,7 +471,7 @@ function buildMemberGrants(t, members, map) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { MINERVA_ENVS, SOURCE_CATALOG, tok, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };
+  module.exports = { MINERVA_ENVS, SOURCE_CATALOG, ENTITY_LEVELS, tok, owningEntityChoices, matchOwningEntity, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };
 }
 // ---- end n8n/lib/naming.js ----
 
@@ -439,7 +508,16 @@ add('032', 'retire', 'DROP ROLE IF EXISTS CORP_EHS_OWNER');
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET IS_ACTIVE = FALSE, STATUS = 'REVOKED', LAST_ERROR = 'Retired by DEC-24 rename: humans own nothing', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_OWNER'");
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataConsumer + "', ACCESS_TIER = 'DATACONSUMER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_READER'");
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataEngineer + "', ACCESS_TIER = 'DATAENGINEER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_ENGINEER'");
-// 032 was applied 2026-12-07 (execution 128, change a0058b40-52e4-4efa-a797-2342e638ac6c); its retire and
-// rename steps are not re-runnable, so inside n8n only 031 runs again. The generated .sql file keeps every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['032'];
+// ---- 033 owning-entity list (DEC-28)
+add('033', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "REF_OWNING_ENTITY (ENTITY_CODE VARCHAR(100) NOT NULL PRIMARY KEY, DISPLAY_NAME VARCHAR(200) NOT NULL, ENTITY_LEVEL VARCHAR(20) NOT NULL, PARENT_CODE VARCHAR(100), ALIASES ARRAY, IS_ACTIVE BOOLEAN DEFAULT TRUE, SOURCE VARCHAR(30) DEFAULT 'STEWARD', NOTE VARCHAR(500), UPDATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP()) COMMENT = 'Owning entities (DEC-28): ENTERPRISE > FUNCTION > SUBGROUP. Teams are added as SUBGROUP by V_OWNING_ENTITY; add FUNCTION rows here and set a subgroup row PARENT_CODE to place a team under one.'");
+const ents = Object.keys(AREA_NAMES).map(a => '(' + [a, AREA_NAMES[a], 'ENTERPRISE'].map(q).join(', ') + ', ' + q(JSON.stringify([tok(AREA_NAMES[a])])) + ')');
+add('033', 'dml', 'MERGE INTO ' + T + 'REF_OWNING_ENTITY r USING (SELECT column1 AS C, column2 AS D, column3 AS L, PARSE_JSON(column4)::ARRAY AS A FROM VALUES ' + ents.join(', ') + ") s ON r.ENTITY_CODE = s.C WHEN MATCHED THEN UPDATE SET r.DISPLAY_NAME = s.D, r.ENTITY_LEVEL = s.L, r.ALIASES = s.A, r.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (ENTITY_CODE, DISPLAY_NAME, ENTITY_LEVEL, PARENT_CODE, ALIASES, SOURCE) VALUES (s.C, s.D, s.L, NULL, s.A, 'SEED')");
+add('033', 'ddl', 'CREATE OR REPLACE VIEW ' + T + 'V_OWNING_ENTITY AS SELECT ENTITY_CODE, DISPLAY_NAME, ENTITY_LEVEL, PARENT_CODE, ALIASES, SOURCE FROM ' + T + 'REF_OWNING_ENTITY WHERE IS_ACTIVE '
+  + "UNION ALL SELECT LOWER(t.TEAM_NAME), COALESCE(NULLIF(t.SUBGROUP, ''), t.TEAM_NAME), 'SUBGROUP', LOWER(t.AREA_CODE), ARRAY_CONSTRUCT(TRIM(LOWER(REGEXP_REPLACE(REPLACE(t.SUBGROUP, '&', ' and '), '[^A-Za-z0-9]+', '_')), '_')), 'TEAM' FROM " + T + 'TEAM t WHERE t.IS_ACTIVE AND NOT EXISTS (SELECT 1 FROM ' + T + 'REF_OWNING_ENTITY r WHERE r.ENTITY_CODE = LOWER(t.TEAM_NAME))');
+add('033', 'dml', 'UPDATE ' + T + "DATA_PRODUCT SET OWNING_ENTITY_LEVEL = 'ENTERPRISE' WHERE OWNING_ENTITY_LEVEL = 'FUNCTION' AND OWNING_ENTITY IN (" + Object.keys(AREA_NAMES).map(q).join(', ') + ')');
+
+// 031/032 were applied 2026-12-07 (executions 128 and 130; change a0058b40-52e4-4efa-a797-2342e638ac6c).
+// 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
+// The generated .sql files keep every step.
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));

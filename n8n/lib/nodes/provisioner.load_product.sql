@@ -2,7 +2,7 @@ WITH p AS (
   SELECT p.PRODUCT_ID, p.PRODUCT_NAME, p.DISPLAY_NAME,
          COALESCE(p.SHORT_NAME, SPLIT_PART(p.PRODUCT_NAME, '__', 2)) AS SHORT_NAME,
          p.CLASSIFICATION, p.APPROVAL_STATUS, p.APPROVED_BY, p.STATUS,
-         p.OWNING_ENTITY, p.DATA_LAYERS, p.SERVING_PURPOSE, p.SOURCE_IDS,
+         p.OWNING_ENTITY, p.OWNING_ENTITY_LEVEL, p.DATA_LAYERS, p.SERVING_PURPOSE, p.SOURCE_IDS,
          t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP,
          '{{ String($json.requestId || '').replace(/[^A-Za-z0-9-]/g, '') }}' AS REQUEST_ID,
          '{{ String($json.actor || 'product-provisioner').replace(/[^A-Za-z0-9@._ -]/g, '') }}' AS ACTOR

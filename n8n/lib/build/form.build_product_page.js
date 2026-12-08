@@ -154,21 +154,88 @@ function fromCatalog(sys, inst, cdp, label) {
   };
 }
 
+// ---- Owning entity (DEC-28) ----------------------------------------------
+// The controlled owning-entity list lives in Snowflake (REF_OWNING_ENTITY, read
+// through V_OWNING_ENTITY, which adds every active team as a SUBGROUP). Levels:
+// ENTERPRISE (the area: FOOD, SPEC, AGT, CORP) > FUNCTION (optional, steward-
+// added) > SUBGROUP (the team). A team may choose its own subgroup or any entity
+// above it, never a sibling's. Rows: { code, name, level, parent, aliases } or the
+// view's columns (ENTITY_CODE, DISPLAY_NAME, ENTITY_LEVEL, PARENT_CODE, ALIASES).
+const ENTITY_LEVELS = ['ENTERPRISE', 'FUNCTION', 'SUBGROUP'];
+const AREA_NAMES = { food: 'Food', spec: 'Specialized', agt: 'Ag&Trade', corp: 'Corporate Functions' };
+
+function entityRow(r) {
+  const g = k => (r[k] !== undefined ? r[k] : r[k.toUpperCase()]);
+  const pick = (a, b) => { const v = g(a); return v !== undefined && v !== null ? v : g(b); };
+  const aliases = parseList(pick('aliases', 'ALIASES')) || [];
+  return {
+    code: tok(pick('code', 'entity_code')),
+    name: String(pick('name', 'display_name') || ''),
+    level: String(pick('level', 'entity_level') || '').toUpperCase(),
+    parent: tok(pick('parent', 'parent_code')),
+    aliases: aliases.map(tok).filter(Boolean),
+  };
+}
+
+// Choices for one team, from its subgroup up to its enterprise. Works without a
+// list (team + area), so callers that have not loaded it keep the old behavior.
+function owningEntityChoices(teamName, areaCode, entities) {
+  const team = tok(teamName), area = tok(areaCode);
+  const rows = (Array.isArray(entities) ? entities : []).map(entityRow).filter(r => r.code && ENTITY_LEVELS.includes(r.level));
+  const byCode = new Map(rows.map(r => [r.code, r]));
+  const areaRow = () => ({ code: area, name: AREA_NAMES[area] || area.toUpperCase(), level: 'ENTERPRISE', parent: '', aliases: [tok(AREA_NAMES[area] || '')].filter(Boolean) });
+  const out = [], seen = new Set();
+  let cur = team ? (byCode.get(team) || { code: team, name: String(teamName).toUpperCase(), level: 'SUBGROUP', parent: area,
+    aliases: area && team.indexOf(area + '_') === 0 ? [team.slice(area.length + 1)] : [] }) : null;
+  while (cur && !seen.has(cur.code)) {
+    seen.add(cur.code);
+    out.push(cur);
+    cur = cur.parent ? (byCode.get(cur.parent) || (cur.parent === area ? areaRow() : null)) : null;
+  }
+  if (area && !seen.has(area)) out.push(byCode.get(area) || areaRow());
+  return out;
+}
+
+// Match what a user typed ("corp", "Corporate Functions", "ehs",
+// "Enterprise: corp - Corporate Functions") to one of the choices.
+function matchOwningEntity(raw, choices) {
+  const s = String(raw == null ? '' : raw).trim();
+  if (!s) return null;
+  const noLabel = s.replace(/^[A-Za-z ]+:\s*/, '');
+  const head = noLabel.split(/\s+[-\u2013\u2014(]\s*/)[0];
+  for (const c of [tok(s), tok(noLabel), tok(head)].filter(Boolean)) {
+    const hit = choices.find(x => x.code === c || tok(x.name) === c || x.aliases.includes(c));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+const describeEntity = c => c.code + ' (' + c.level.toLowerCase() + (c.name ? ': ' + c.name : '') + ')';
+
 // Validate and normalize what registration collects. Pure; no I/O.
-// ctx: { teamName, areaCode, displayName, owningEntity, dataLayers, servingPurpose, sources, existingBases, keepName, sourcesTrusted }
+// ctx: { teamName, areaCode, displayName, owningEntity, owningEntities, owningEntityLevel, dataLayers, servingPurpose, sources, existingBases, keepName, sourcesTrusted }
 // sourcesTrusted: sources come from SOURCE_REGISTRY (already checked at registration).
 function normalizeRegistration(ctx) {
   const errors = [], warnings = [];
   const team = tok(ctx.teamName);
   const area = tok(ctx.areaCode);
 
-  // Owning entity: the team (default) or its enterprise/function. Other values
-  // need the Minerva subgroup list (REF_SUBGROUP_ABBR), which is not loaded yet.
-  const oe = tok(ctx.owningEntity) || team;
-  let owningEntityLevel = null;
-  if (oe === team) owningEntityLevel = 'SUBGROUP';
-  else if (area && oe === area) owningEntityLevel = 'FUNCTION';
-  else errors.push('Owning entity "' + oe + '" must be the team (' + team + ')' + (area ? ' or its enterprise/function (' + area + ')' : '') + '.');
+  // Owning entity: the team (default) or an entity above it on the owning-entity
+  // list (ctx.owningEntities). ctx.owningEntityLevel marks a stored value that was
+  // checked when it was registered (Provisioner), so it is kept as is.
+  const choices = owningEntityChoices(ctx.teamName, ctx.areaCode, ctx.owningEntities);
+  const rawOe = String(ctx.owningEntity == null ? '' : ctx.owningEntity).trim();
+  const storedLevel = String(ctx.owningEntityLevel || '').toUpperCase();
+  let oe = team, owningEntityLevel = (choices[0] && choices[0].level) || 'SUBGROUP';
+  if (rawOe) {
+    const hit = matchOwningEntity(rawOe, choices);
+    if (hit) { oe = hit.code; owningEntityLevel = hit.level; }
+    else if (ENTITY_LEVELS.includes(storedLevel)) { oe = tok(rawOe); owningEntityLevel = storedLevel; }
+    else {
+      oe = tok(rawOe); owningEntityLevel = null;
+      errors.push('Owning entity "' + rawOe + '" is not on the owning-entity list for ' + team + '. Choose one of: ' + choices.map(describeEntity).join('; ') + '.');
+    }
+  }
 
   // Product name token: drop leading words that repeat the owning entity or team.
   let words = tok(ctx.displayName).split('_').filter(Boolean);
@@ -232,6 +299,7 @@ function normalizeRegistration(ctx) {
 
   return {
     errors, warnings, team, owningEntity: oe, owningEntityLevel, product,
+    owningEntityChoices: choices.map(c => ({ code: c.code, name: c.name, level: c.level })),
     dataLayers, servingPurpose, sources, sourcesUnknown: sources.length === 0, dbBase,
   };
 }
@@ -399,13 +467,17 @@ function buildMemberGrants(t, members, map) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { MINERVA_ENVS, SOURCE_CATALOG, tok, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };
+  module.exports = { MINERVA_ENVS, SOURCE_CATALOG, ENTITY_LEVELS, tok, owningEntityChoices, matchOwningEntity, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };
 }
 // ---- end n8n/lib/naming.js ----
 
 const team = $('Load Team').first().json;
 const owner = String(team.OWNER || team.LEADER || '').split(',')[0];
-const teamTok = tok(team.TEAM_NAME), areaTok = tok(team.AREA_CODE);
+const parseJ = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };
+// Owning entity pull-down from the owning-entity list (DEC-28): the team, then each entity above it.
+const levelLabel = { SUBGROUP: 'Team (subgroup)', FUNCTION: 'Function', ENTERPRISE: 'Enterprise' };
+const entityOptions = owningEntityChoices(team.TEAM_NAME, team.AREA_CODE, parseJ(team.OWNING_ENTITIES))
+  .map(c => ({ option: (levelLabel[c.level] || c.level) + ': ' + c.code + (c.name && tok(c.name) !== c.code ? ' - ' + c.name : '') }));
 const NONE = 'None / not sure yet';
 const sourceOptions = [{ option: NONE }].concat(SOURCE_CATALOG.map(c => ({ option: c[2] + ': ' + c[1] })));
 const sourceRow = n => [
@@ -421,7 +493,8 @@ const fields = [
   { fieldLabel: 'Product owner', fieldName: 'owner', fieldType: 'email', requiredField: true, defaultValue: owner, placeholder: 'firstname_lastname@cargill.com' },
   { fieldLabel: 'Data classification', fieldName: 'classification', fieldType: 'dropdown', requiredField: true, defaultValue: 'Let the agent suggest', fieldOptions: { values: [ { option: 'Let the agent suggest' }, { option: 'Public' }, { option: 'Internal' }, { option: 'Confidential' }, { option: 'Restricted' } ] } },
   { fieldLabel: 'Domain / subject area', fieldName: 'domain', fieldType: 'text', requiredField: false, placeholder: 'Leave blank for the agent to suggest' },
-  { fieldLabel: 'Owning entity', fieldName: 'owningEntity', fieldType: 'dropdown', requiredField: true, defaultValue: 'Team: ' + teamTok, fieldOptions: { values: [{ option: 'Team: ' + teamTok }].concat(areaTok ? [{ option: 'Enterprise function: ' + areaTok }] : []) } },
+  { fieldLabel: 'Owning entity', fieldName: 'owningEntity', fieldType: 'dropdown', requiredField: true, defaultValue: entityOptions[0].option, fieldOptions: { values: entityOptions } },
+
   { fieldLabel: 'Data layers', fieldName: 'dataLayers', fieldType: 'dropdown', multiselect: true, requiredField: false, fieldOptions: { values: [{ option: 'curated' }, { option: 'serving' }, { option: 'internal' }] } },
   { fieldLabel: 'Serving purpose (only with a serving layer)', fieldName: 'servingPurpose', fieldType: 'text', requiredField: false, placeholder: 'e.g. reporting' },
 ].concat(sourceRow(1), sourceRow(2), sourceRow(3), [

@@ -7,7 +7,9 @@
 const pr = $('Verify And Filter').first().json.pr;
 const repo = $('Verify And Filter').first().json.repo;
 const files = $('Select Minerva Files').all().map(i => i.json);
-const got = $input.all().map(i => i.json);
+const got = $('Get File At Merge').all().map(i => i.json);
+// Owning-entity list (DEC-28), loaded once by "Load Owning Entities".
+const owningEntities = (() => { const v = ($input.first() || { json: {} }).json.OWNING_ENTITIES; try { return typeof v === 'string' ? JSON.parse(v) : (v || []); } catch (e) { return []; } })();
 const esc = v => String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "''");
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });
 const T = 'MINERVA_AGENTIC.TEAM_SETUP.';
@@ -81,7 +83,7 @@ files.forEach((f, i) => {
   const pidSql = '(SELECT PRODUCT_ID FROM ' + T + "DATA_PRODUCT WHERE PRODUCT_NAME = '" + esc(full) + "')";
   const team0 = (files.find(x => x.kind === 'team' && x.team === f.team) || {}).team || f.team;
   const nr = normalizeRegistration({ teamName: team0, areaCode: String(f.team).split('_')[0], displayName: f.product, keepName: true,
-    owningEntity: sf.owning_entity, dataLayers: sf.data_layers || [], servingPurpose: sf.serving_purpose, sources: sf.sources || [] });
+    owningEntity: sf.owning_entity, owningEntities, dataLayers: sf.data_layers || [], servingPurpose: sf.serving_purpose, sources: sf.sources || [] });
   if (nr.errors.length) {
     audit(teamIdSql(f.team), 'NULL', 'PRODUCT_NAMING_REJECTED', { repo, product: full, pr: num, errors: nr.errors });
   } else {

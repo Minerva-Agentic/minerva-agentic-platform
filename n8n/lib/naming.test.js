@@ -1,7 +1,7 @@
 // Run: node --test n8n/lib/naming.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { tok, normalizeRegistration, resolveNames, buildEnvDdl, SOURCE_CATALOG, resolveTeamNames, buildTeamDdl, buildMemberGrants } = require("./naming.js");
+const { tok, owningEntityChoices, matchOwningEntity, normalizeRegistration, resolveNames, buildEnvDdl, SOURCE_CATALOG, resolveTeamNames, buildTeamDdl, buildMemberGrants } = require("./naming.js");
 
 const base = { teamName: 'CORP_EHS', areaCode: 'CORP', displayName: 'EHS Incidents' };
 
@@ -22,9 +22,34 @@ test('defaults: team owns, curated only, sources unknown, repeated team word dro
   assert.match(r.warnings[0], /Dropped "ehs"/);
 });
 
-test('function-level owning entity is allowed; others are not', () => {
-  assert.equal(normalizeRegistration({ ...base, owningEntity: 'corp' }).owningEntityLevel, 'FUNCTION');
-  assert.match(normalizeRegistration({ ...base, owningEntity: 'spec' }).errors[0], /must be the team/);
+test('without a list: the team or its enterprise (area); others are rejected with the choices', () => {
+  assert.equal(normalizeRegistration({ ...base, owningEntity: 'corp' }).owningEntityLevel, 'ENTERPRISE');
+  assert.equal(normalizeRegistration({ ...base, owningEntity: 'Corporate Functions' }).owningEntity, 'corp');
+  assert.equal(normalizeRegistration({ ...base, owningEntity: 'ehs' }).owningEntity, 'corp_ehs');
+  const bad = normalizeRegistration({ ...base, owningEntity: 'spec' });
+  assert.match(bad.errors[0], /not on the owning-entity list.*corp_ehs \(subgroup.*corp \(enterprise: Corporate Functions\)/);
+});
+
+const LIST = [
+  { ENTITY_CODE: 'corp', DISPLAY_NAME: 'Corporate Functions', ENTITY_LEVEL: 'ENTERPRISE', PARENT_CODE: null, ALIASES: '["corporate functions"]' },
+  { ENTITY_CODE: 'corp_hse', DISPLAY_NAME: 'Health, Safety & Environment', ENTITY_LEVEL: 'FUNCTION', PARENT_CODE: 'corp', ALIASES: '["hse"]' },
+  { ENTITY_CODE: 'corp_ehs', DISPLAY_NAME: 'CORP EHS', ENTITY_LEVEL: 'SUBGROUP', PARENT_CODE: 'corp_hse', ALIASES: '["ehs"]' },
+  { ENTITY_CODE: 'corp_fin', DISPLAY_NAME: 'CORP FIN', ENTITY_LEVEL: 'SUBGROUP', PARENT_CODE: 'corp', ALIASES: '["fin"]' },
+];
+
+test('with the list: choices walk up from the team, siblings are not offered', () => {
+  const c = owningEntityChoices('CORP_EHS', 'CORP', LIST);
+  assert.deepEqual(c.map(x => x.code + ':' + x.level), ['corp_ehs:SUBGROUP', 'corp_hse:FUNCTION', 'corp:ENTERPRISE']);
+  assert.equal(matchOwningEntity('Function: corp_hse - Health, Safety & Environment', c).code, 'corp_hse');
+  const r = normalizeRegistration({ ...base, owningEntity: 'HSE', owningEntities: LIST });
+  assert.deepEqual([r.owningEntity, r.owningEntityLevel, r.dbBase], ['corp_hse', 'FUNCTION', 'corp_hse_incidents']);
+  assert.match(normalizeRegistration({ ...base, owningEntity: 'corp_fin', owningEntities: LIST }).errors[0], /not on the owning-entity list/);
+});
+
+test('a team missing from the list still gets itself and its area; stored values are kept', () => {
+  assert.deepEqual(owningEntityChoices('SPEC_NEW', 'SPEC', LIST).map(x => x.code), ['spec_new', 'spec']);
+  const r = normalizeRegistration({ ...base, owningEntity: 'corp_old_fn', owningEntityLevel: 'FUNCTION' });
+  assert.deepEqual([r.errors, r.owningEntity, r.owningEntityLevel], [[], 'corp_old_fn', 'FUNCTION']);
 });
 
 test('keepName leaves a stored short name alone', () => {

@@ -33,11 +33,11 @@ for (const n of [1, 2, 3]) {
   sources.push({ system: stripCat(v), instance: String(s['instance' + n] || '').trim(), cdp: s['cdp' + n] === 'Yes' });
 }
 for (const line of String(s.otherSources || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean)) sources.push(line);
-const oe = String(pick('owningEntity', 'Owning entity')).replace(/^[^:]+:\s*/, '');
+const oe = String(pick('owningEntity', 'Owning entity')); // matched to the owning-entity list by normalizeRegistration
 const layers = pick('dataLayers', 'Data layers');
 const norm = normalizeRegistration({
   teamName: team.TEAM_NAME, areaCode: team.AREA_CODE, displayName,
-  owningEntity: oe, dataLayers: Array.isArray(layers) ? layers : parseList(layers), servingPurpose: pick('servingPurpose', 'Serving purpose (only with a serving layer)'), sources,
+  owningEntity: oe, owningEntities: (() => { try { const v = team.OWNING_ENTITIES; return typeof v === 'string' ? JSON.parse(v) : (v || []); } catch (e) { return []; } })(), dataLayers: Array.isArray(layers) ? layers : parseList(layers), servingPurpose: pick('servingPurpose', 'Serving purpose (only with a serving layer)'), sources,
   existingBases: all.map(p => tok(p.TEAM_NAME) + '_' + tok(String(p.PRODUCT_NAME).split('__')[1] || '')),
 });
 errors.push(...norm.errors);

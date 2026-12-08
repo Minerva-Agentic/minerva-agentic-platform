@@ -25,11 +25,14 @@ for f in sorted(out.glob('*.js')):
         raise SystemExit('syntax error in ' + f.name + ':\n' + r.stderr[-800:])
 print('syntax ok')
 
-# Generated migration SQL (same statements the Naming Migration workflow runs).
+# Generated migration SQL (same statements the Naming Migration workflow runs), one file per migration.
 gen = r"""
 const fs=require('fs'); const items=new Function(fs.readFileSync(process.argv[1],'utf8'))();
-const head='-- 031_source_catalog_and_rename.sql\n-- GENERATED from n8n/lib/nodes/migration.plan.js (+ n8n/lib/naming.js) by scripts/build_n8n_code.py. Do not edit by hand.\n-- Run by the n8n workflow "Minerva – Naming Migration (031/032)" (t9HIyvUyFSEzpedK) as N8N_SVC / N8N_AGENT_ROLE,\n-- which also writes CHANGE_REQUEST, AUDIT_EVENT and ACCESS_GRANT_LOG. Phase 031: source catalog + D-6 persona map.\n-- Phase 032: DEC-24 rename of the CORP_EHS sandbox objects (decision C). Statements run one by one, in order.\n';
-fs.writeFileSync(process.argv[2], head + items.map(i=>'\n-- ['+i.json.phase+' / '+i.json.kind+']\n'+i.json.sql+';').join('\n')+'\n');
+const by=(ph)=>items.filter(i=>ph.includes(i.json.phase));
+const body=(xs)=>xs.map(i=>'\n-- ['+i.json.phase+' / '+i.json.kind+']\n'+i.json.sql+';').join('\n')+'\n';
+const gen='-- GENERATED from n8n/lib/nodes/migration.plan.js (+ n8n/lib/naming.js) by scripts/build_n8n_code.py. Do not edit by hand.\n-- Run by the n8n workflow "Minerva – Naming Migration" (t9HIyvUyFSEzpedK) as N8N_SVC / N8N_AGENT_ROLE,\n-- which also writes CHANGE_REQUEST and AUDIT_EVENT (and ACCESS_GRANT_LOG for 032). Statements run one by one, in order.\n';
+fs.writeFileSync(process.argv[2]+'/031_source_catalog_and_rename.sql', '-- 031_source_catalog_and_rename.sql\n'+gen+'-- Phase 031: source catalog + D-6 persona map. Phase 032: DEC-24 rename of the CORP_EHS sandbox objects (decision C).\n'+body(by(['031','032'])));
+fs.writeFileSync(process.argv[2]+'/033_owning_entity.sql', '-- 033_owning_entity.sql\n'+gen+'-- Owning-entity list (DEC-28): REF_OWNING_ENTITY (enterprises seeded; functions added by a steward) and V_OWNING_ENTITY (adds every active team as a SUBGROUP).\n'+body(by(['033'])));
 """
-subprocess.run(['node', '-e', gen, str(out / 'migration.plan.js'), str(root / 'snowflake/migrations/031_source_catalog_and_rename.sql')], check=True)
-print('generated snowflake/migrations/031_source_catalog_and_rename.sql')
+subprocess.run(['node', '-e', gen, str(out / 'migration.plan.js'), str(root / 'snowflake/migrations')], check=True)
+print('generated snowflake/migrations/031_source_catalog_and_rename.sql and 033_owning_entity.sql')

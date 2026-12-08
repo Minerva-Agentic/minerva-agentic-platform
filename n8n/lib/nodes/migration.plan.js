@@ -1,5 +1,6 @@
 // Minerva – Naming Migration › Migration SQL
 // 031: source catalog (REF_SOURCE_SYSTEM, from SOURCE_CATALOG), D-6 persona map.
+// 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
 // 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
 //   CORP_EHS_WH -> CORP_EHS_SND_WH, CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER,
 //   CORP_EHS_ENGINEER -> CORP_EHS_SND_DATAENGINEER, CORP_EHS_OWNER retired
@@ -40,7 +41,16 @@ add('032', 'retire', 'DROP ROLE IF EXISTS CORP_EHS_OWNER');
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET IS_ACTIVE = FALSE, STATUS = 'REVOKED', LAST_ERROR = 'Retired by DEC-24 rename: humans own nothing', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_OWNER'");
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataConsumer + "', ACCESS_TIER = 'DATACONSUMER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_READER'");
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataEngineer + "', ACCESS_TIER = 'DATAENGINEER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_ENGINEER'");
-// 032 was applied 2026-12-07 (execution 128, change a0058b40-52e4-4efa-a797-2342e638ac6c); its retire and
-// rename steps are not re-runnable, so inside n8n only 031 runs again. The generated .sql file keeps every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['032'];
+// ---- 033 owning-entity list (DEC-28)
+add('033', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "REF_OWNING_ENTITY (ENTITY_CODE VARCHAR(100) NOT NULL PRIMARY KEY, DISPLAY_NAME VARCHAR(200) NOT NULL, ENTITY_LEVEL VARCHAR(20) NOT NULL, PARENT_CODE VARCHAR(100), ALIASES ARRAY, IS_ACTIVE BOOLEAN DEFAULT TRUE, SOURCE VARCHAR(30) DEFAULT 'STEWARD', NOTE VARCHAR(500), UPDATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP()) COMMENT = 'Owning entities (DEC-28): ENTERPRISE > FUNCTION > SUBGROUP. Teams are added as SUBGROUP by V_OWNING_ENTITY; add FUNCTION rows here and set a subgroup row PARENT_CODE to place a team under one.'");
+const ents = Object.keys(AREA_NAMES).map(a => '(' + [a, AREA_NAMES[a], 'ENTERPRISE'].map(q).join(', ') + ', ' + q(JSON.stringify([tok(AREA_NAMES[a])])) + ')');
+add('033', 'dml', 'MERGE INTO ' + T + 'REF_OWNING_ENTITY r USING (SELECT column1 AS C, column2 AS D, column3 AS L, PARSE_JSON(column4)::ARRAY AS A FROM VALUES ' + ents.join(', ') + ") s ON r.ENTITY_CODE = s.C WHEN MATCHED THEN UPDATE SET r.DISPLAY_NAME = s.D, r.ENTITY_LEVEL = s.L, r.ALIASES = s.A, r.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (ENTITY_CODE, DISPLAY_NAME, ENTITY_LEVEL, PARENT_CODE, ALIASES, SOURCE) VALUES (s.C, s.D, s.L, NULL, s.A, 'SEED')");
+add('033', 'ddl', 'CREATE OR REPLACE VIEW ' + T + 'V_OWNING_ENTITY AS SELECT ENTITY_CODE, DISPLAY_NAME, ENTITY_LEVEL, PARENT_CODE, ALIASES, SOURCE FROM ' + T + 'REF_OWNING_ENTITY WHERE IS_ACTIVE '
+  + "UNION ALL SELECT LOWER(t.TEAM_NAME), COALESCE(NULLIF(t.SUBGROUP, ''), t.TEAM_NAME), 'SUBGROUP', LOWER(t.AREA_CODE), ARRAY_CONSTRUCT(TRIM(LOWER(REGEXP_REPLACE(REPLACE(t.SUBGROUP, '&', ' and '), '[^A-Za-z0-9]+', '_')), '_')), 'TEAM' FROM " + T + 'TEAM t WHERE t.IS_ACTIVE AND NOT EXISTS (SELECT 1 FROM ' + T + 'REF_OWNING_ENTITY r WHERE r.ENTITY_CODE = LOWER(t.TEAM_NAME))');
+add('033', 'dml', 'UPDATE ' + T + "DATA_PRODUCT SET OWNING_ENTITY_LEVEL = 'ENTERPRISE' WHERE OWNING_ENTITY_LEVEL = 'FUNCTION' AND OWNING_ENTITY IN (" + Object.keys(AREA_NAMES).map(q).join(', ') + ')');
+
+// 031/032 were applied 2026-12-07 (executions 128 and 130; change a0058b40-52e4-4efa-a797-2342e638ac6c).
+// 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
+// The generated .sql files keep every step.
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));

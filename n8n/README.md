@@ -6,8 +6,8 @@ Workflow JSON exports go in `workflows/`. To refresh them, run `scripts/export_n
 
 | Component | ID | Type | State |
 |---|---|---|---|
-| Minerva Orchestrator (n8n Agent, claude-sonnet-5) | RVqlQfj4LvQ8SDLP | Agent (chat) | Published 2026-12-07 with the naming questions and the controlled source list |
-| Minerva Tool – Lookup Teams and Products | vr24fZZS2mVQKW9H | Agent tool | Published |
+| Minerva Orchestrator (n8n Agent, claude-sonnet-5) | RVqlQfj4LvQ8SDLP | Agent (chat) | Published 2026-12-07 with the naming questions and the controlled source list; owning-entity menu (DEC-28) published 2026-12-07 |
+| Minerva Tool – Lookup Teams and Products | vr24fZZS2mVQKW9H | Agent tool (returns each team's owning-entity choices, DEC-28) | Published |
 | Minerva Tool – Save Team | 33KHOAd4LabyRGV4 | Agent tool (requires approval) | Published |
 | Minerva Tool – Register Data Product | fOP01ezdzo52p1vv | Agent tool (requires approval) | Published |
 | Minerva – Team Setup Form | xcqiTr7S0PgYhIdf | Form (alternative intake; source pull-downs, DEC-26) | Draft (not published) |
@@ -25,7 +25,7 @@ Workflow JSON exports go in `workflows/`. To refresh them, run `scripts/export_n
 | Minerva – Trial Mode Setup | mPFpUXUwXGcVzmhH | One-off DDL | Run |
 | Minerva – Change Management Setup | Sm6DRqVauSLYBiLl | One-off DDL | Run |
 | Minerva – Product Naming Setup | xV2asiUCEI1mjBos | One-off DDL (migration 030) | Run |
-| Minerva – Naming Migration (031/032) | t9HIyvUyFSEzpedK | One-off DDL + rename (migration 031/032) | Run 2026-12-07 (executions 128, 130): CORP_EHS renamed, empty `CORP_EHS_DB` and `CORP_EHS_OWNER` retired. In n8n it now only re-runs phase 031 |
+| Minerva – Naming Migration (031/032) | t9HIyvUyFSEzpedK | One-off DDL + rename (migration 031/032) | Run 2026-12-07 (executions 128, 130): CORP_EHS renamed, empty `CORP_EHS_DB` and `CORP_EHS_OWNER` retired. Migration 033 (owning-entity list) run 2026-12-07 (execution 135). In n8n it now only runs phase 033, which is safe to re-run |
 | Minerva – Trial Email Test | bWiS430hvzzHWjrP | Manual test | Passed |
 | Minerva – Create Platform Repo | PkPEFIlLEVkP9Q0G | One-off (created this repo) | Run |
 | Old Git Publisher / old Git Ingest | BBckGqMUtnPGcyYX / RnkhYRlBDp9LriUC | — | Unpublished; archive |

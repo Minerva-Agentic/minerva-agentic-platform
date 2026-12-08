@@ -6,7 +6,11 @@
 
 const team = $('Load Team').first().json;
 const owner = String(team.OWNER || team.LEADER || '').split(',')[0];
-const teamTok = tok(team.TEAM_NAME), areaTok = tok(team.AREA_CODE);
+const parseJ = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };
+// Owning entity pull-down from the owning-entity list (DEC-28): the team, then each entity above it.
+const levelLabel = { SUBGROUP: 'Team (subgroup)', FUNCTION: 'Function', ENTERPRISE: 'Enterprise' };
+const entityOptions = owningEntityChoices(team.TEAM_NAME, team.AREA_CODE, parseJ(team.OWNING_ENTITIES))
+  .map(c => ({ option: (levelLabel[c.level] || c.level) + ': ' + c.code + (c.name && tok(c.name) !== c.code ? ' - ' + c.name : '') }));
 const NONE = 'None / not sure yet';
 const sourceOptions = [{ option: NONE }].concat(SOURCE_CATALOG.map(c => ({ option: c[2] + ': ' + c[1] })));
 const sourceRow = n => [
@@ -22,7 +26,8 @@ const fields = [
   { fieldLabel: 'Product owner', fieldName: 'owner', fieldType: 'email', requiredField: true, defaultValue: owner, placeholder: 'firstname_lastname@cargill.com' },
   { fieldLabel: 'Data classification', fieldName: 'classification', fieldType: 'dropdown', requiredField: true, defaultValue: 'Let the agent suggest', fieldOptions: { values: [ { option: 'Let the agent suggest' }, { option: 'Public' }, { option: 'Internal' }, { option: 'Confidential' }, { option: 'Restricted' } ] } },
   { fieldLabel: 'Domain / subject area', fieldName: 'domain', fieldType: 'text', requiredField: false, placeholder: 'Leave blank for the agent to suggest' },
-  { fieldLabel: 'Owning entity', fieldName: 'owningEntity', fieldType: 'dropdown', requiredField: true, defaultValue: 'Team: ' + teamTok, fieldOptions: { values: [{ option: 'Team: ' + teamTok }].concat(areaTok ? [{ option: 'Enterprise function: ' + areaTok }] : []) } },
+  { fieldLabel: 'Owning entity', fieldName: 'owningEntity', fieldType: 'dropdown', requiredField: true, defaultValue: entityOptions[0].option, fieldOptions: { values: entityOptions } },
+
   { fieldLabel: 'Data layers', fieldName: 'dataLayers', fieldType: 'dropdown', multiselect: true, requiredField: false, fieldOptions: { values: [{ option: 'curated' }, { option: 'serving' }, { option: 'internal' }] } },
   { fieldLabel: 'Serving purpose (only with a serving layer)', fieldName: 'servingPurpose', fieldType: 'text', requiredField: false, placeholder: 'e.g. reporting' },
 ].concat(sourceRow(1), sourceRow(2), sourceRow(3), [

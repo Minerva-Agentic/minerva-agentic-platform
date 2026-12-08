@@ -25,14 +25,14 @@ if (!cls) errors.push('Classification must be Public, Internal, Confidential or 
 
 const norm = normalizeRegistration({
   teamName, areaCode: c.AREA_CODE, displayName,
-  owningEntity: s.owningEntity, dataLayers: s.dataLayers, servingPurpose: s.servingPurpose, sources: s.sources,
+  owningEntity: s.owningEntity, owningEntities: parse(c.OWNING_ENTITIES), dataLayers: s.dataLayers, servingPurpose: s.servingPurpose, sources: s.sources,
   existingBases: parse(c.DB_BASES).map(a => tok(a[0]) + '_' + tok(a[1])),
 });
 if (c.TEAM_ID) errors.push(...norm.errors);
 const shortName = norm.product.toUpperCase();
 const productName = teamName + '__' + shortName;
 if (parse(c.PRODUCT_NAMES).includes(productName) && !errors.some(e => /already exists/.test(e))) errors.push('A data product named ' + productName + ' already exists.');
-if (errors.length) return [{ json: { valid: false, errors, productName, warnings: norm.warnings } }];
+if (errors.length) return [{ json: { valid: false, errors, productName, warnings: norm.warnings, owningEntityChoices: norm.owningEntityChoices } }];
 
 const registry = parse(c.SOURCES);
 const sources = norm.sources.map(x => {
