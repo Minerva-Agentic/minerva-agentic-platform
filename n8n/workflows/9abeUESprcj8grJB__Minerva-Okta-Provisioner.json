@@ -3,9 +3,9 @@
   "name": "Minerva – Okta Provisioner",
   "description": "Creates/activates Okta accounts for Minerva team members and grants the Snowflake app via group. Emails only allowlisted addresses.",
   "active": true,
-  "activeVersionId": "3a45b3de-d2d9-4d62-a470-cdb02b9c475b",
+  "activeVersionId": "8183a46e-c401-4588-b656-91ab96f15896",
   "isArchived": false,
-  "versionCounter": 1,
+  "versionCounter": 2,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -39,6 +39,7 @@
       "name": "Ensure OKTA_ACCOUNT",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         224,
         0
@@ -52,29 +53,28 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "4275ffb0-ecf4-43f2-869e-433a59ed3117",
       "name": "Load Okta Config",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         448,
         0
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT MAX(IFF(CONFIG_KEY = 'OKTA_GROUP_ID', CONFIG_VALUE, NULL)) AS GROUP_ID, MAX(IFF(CONFIG_KEY = 'OKTA_EMAIL_ALLOWLIST', CONFIG_VALUE, NULL)) AS ALLOWLIST FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG"
+        "query": "SELECT MAX(IFF(CONFIG_KEY = 'OKTA_GROUP_ID', CONFIG_VALUE, NULL)) AS GROUP_ID, MAX(IFF(CONFIG_KEY = 'OKTA_EMAIL_ALLOWLIST', CONFIG_VALUE, NULL)) AS ALLOWLIST, MAX(IFF(CONFIG_KEY = 'TRIAL_MODE', CONFIG_VALUE, NULL)) AS TRIAL_MODE FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG"
       },
       "credentials": {
         "snowflake": {
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "c95ab85a-750e-4ab4-8416-c766e826cbe8",
@@ -88,7 +88,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const cfg = $('Load Okta Config').first().json;\nconst allow = String(cfg.ALLOWLIST || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst cap = w => w ? w.charAt(0).toUpperCase() + w.slice(1) : w;\nreturn $('Called With Email').all().map(i => {\n  const email = String(i.json.email || '').trim().toLowerCase();\n  const local = email.split('@')[0];\n  const parts = local.split('_');\n  const firstName = parts[0].split('-').map(cap).join('-') || 'Minerva';\n  const lastName = parts.length > 1 ? parts.slice(1).join(' ').split('-').map(cap).join('-') : 'User';\n  return { json: { email, firstName, lastName, teamName: i.json.teamName || '', groupId: cfg.GROUP_ID, sendEmail: allow.includes(email) } };\n}).filter(i => i.json.email);"
+        "jsCode": "// Minerva – Okta Provisioner › Prepare Person\n// No admin step anywhere: the person is created, activated and added to the Minerva\n// group (which assigns the Snowflake SAML app). Okta emails the activation link to the\n// person only when trial mode is off (MINERVA_CONFIG.TRIAL_MODE = 'false'; anything\n// else means trial, fails closed) or the address is on OKTA_EMAIL_ALLOWLIST.\nconst cfg = $('Load Okta Config').first().json;\nconst allow = String(cfg.ALLOWLIST || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst live = String(cfg.TRIAL_MODE == null ? '' : cfg.TRIAL_MODE).trim().toLowerCase() === 'false';\nconst cap = w => w ? w.charAt(0).toUpperCase() + w.slice(1) : w;\nreturn $('Called With Email').all().map(i => {\n  const email = String(i.json.email || '').trim().toLowerCase();\n  const local = email.split('@')[0];\n  const parts = local.split('_');\n  const firstName = parts[0].split('-').map(cap).join('-') || 'Minerva';\n  const lastName = parts.length > 1 ? parts.slice(1).join(' ').split('-').map(cap).join('-') : 'User';\n  return { json: { email, firstName, lastName, teamName: i.json.teamName || '', groupId: cfg.GROUP_ID, sendEmail: live || allow.includes(email) } };\n}).filter(i => i.json.email);\n"
       }
     },
     {
@@ -268,6 +268,39 @@
           "name": "Snowflake account"
         }
       }
+    },
+    {
+      "id": "57d2be9e-6e88-49a8-a1c1-fc3be80b1ec0",
+      "name": "Needs Activation?",
+      "notes": "STAGED = created but never activated (e.g. an earlier run hit the Okta user limit). Activate it, then continue.",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1992,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "ca337261-ccd5-467c-8396-2de7c5364a51",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "STAGED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
     }
   ],
   "connections": {
@@ -348,7 +381,7 @@
       "main": [
         [
           {
-            "node": "Add To Access Group",
+            "node": "Needs Activation?",
             "type": "main",
             "index": 0
           }
@@ -382,6 +415,24 @@
         [
           {
             "node": "Record OKTA_ACCOUNT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Activation?": {
+      "main": [
+        [
+          {
+            "node": "Activate (email only if allowlisted)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Add To Access Group",
             "type": "main",
             "index": 0
           }

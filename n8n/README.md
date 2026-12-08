@@ -10,11 +10,11 @@ Workflow JSON exports go in `workflows/`. To refresh them, run `scripts/export_n
 | Minerva Tool – Lookup Teams and Products | vr24fZZS2mVQKW9H | Agent tool (returns each team's owning-entity choices, DEC-28) | Published |
 | Minerva Tool – Save Team | 33KHOAd4LabyRGV4 | Agent tool (requires approval) | Published |
 | Minerva Tool – Register Data Product | fOP01ezdzo52p1vv | Agent tool (requires approval) | Published |
-| Minerva – Team Setup Form | xcqiTr7S0PgYhIdf | Form (alternative intake; source pull-downs, DEC-26) | Draft (not published) |
+| Minerva – Team Setup Form | xcqiTr7S0PgYhIdf | Form `/form/96e2902e-3b69-4483-88f4-fd565d11af47` (alternative intake; source and owning-entity pull-downs, DEC-26/28) | Published 2026-12-07 |
 | Minerva – Git Publisher (area repos) | TmHY0z2rNeodo0mw | Sub-workflow | Published |
 | Minerva – Git Ingest (area repos) | eHLR7UuDqlnOq5EW | Org webhook `/webhook/minerva-github-v2` | Published |
-| Minerva – Access Provisioner | odk0z4RfOiP4JpE2 | Sub-workflow | Published 2026-12-07 on DEC-24/27 naming (`n8n/lib/nodes/access.plan_access.js`); all teams reconciled (execution 131) |
-| Minerva – Okta Provisioner | 9abeUESprcj8grJB | Sub-workflow | Published |
+| Minerva – Access Provisioner | odk0z4RfOiP4JpE2 | Sub-workflow | Published 2026-12-07 on DEC-24/27 naming (`n8n/lib/nodes/access.plan_access.js`); all teams reconciled (execution 131). Okta failures are recorded as `OKTA_PROVISION_FAILED` and don't fail the run (DEC-29) |
+| Minerva – Okta Provisioner | 9abeUESprcj8grJB | Sub-workflow | Published; hands-off (DEC-29): activates STAGED users on re-run, activation email to the person only when trial mode is off or allowlisted |
 | Minerva – Product Provisioner | LUgsiwXiDn1qEE6G | Sub-workflow: creates the empty `<OWNING_ENTITY>_<PRODUCT>_SND` database at registration (DEC-25) | Published |
 | Minerva – Environment Promoter | Fg7CyhoABAuDTlgG | Sub-workflow (DEV/QA/PRD product databases from `RESOLVED_NAMES`; writes promotion, change and grant records) | Published |
 | Minerva – Environment Approvals | pW4xw6Qcz7lzCjOf | Form `/form/minerva-approvals` | Published |

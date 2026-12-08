@@ -2,12 +2,12 @@
   "id": "xcqiTr7S0PgYhIdf",
   "name": "Minerva – Team Setup Form",
   "description": "Minerva Team Setup intake form: create or update a data team and persist to Snowflake.",
-  "active": false,
-  "activeVersionId": null,
+  "active": true,
+  "activeVersionId": "9429df36-848d-47de-8499-c58279a01182",
   "isArchived": false,
   "versionCounter": 12,
   "sourceWorkflowId": null,
-  "triggerCount": 0,
+  "triggerCount": 1,
   "nodes": [
     {
       "id": "256d64bb-8dd1-4d1a-baaa-5a8233351ace",

@@ -3,9 +3,9 @@
   "name": "Minerva – Access Provisioner",
   "description": "Provisions Snowflake access for Minerva teams from TEAM_MEMBER and REF_ROLE_ACCESS.",
   "active": true,
-  "activeVersionId": "0e88d2da-87bd-4935-af59-e436f9ba25d2",
+  "activeVersionId": "e4e5e45d-3059-4de3-8bd5-c0cc26e2fb90",
   "isArchived": false,
-  "versionCounter": 8,
+  "versionCounter": 9,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -182,6 +182,7 @@
       "name": "Provision Okta",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
+      "onError": "continueErrorOutput",
       "position": [
         1780,
         0
@@ -225,6 +226,26 @@
             "email": "={{ $json.email }}",
             "teamName": "={{ $json.teamName }}"
           }
+        }
+      }
+    },
+    {
+      "id": "857a8c44-a448-4119-9253-9cd677bccab2",
+      "name": "Record Okta Failure",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        2020,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO MINERVA_AGENTIC.TEAM_SETUP.AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE TEAM_NAME = '{{ String($('Okta People').item.json.teamName || '').replace(/[^A-Za-z0-9_]/g, '') }}'), NULL, 'OKTA_PROVISION_FAILED', 'access-provisioner', PARSE_JSON('{{ JSON.stringify({ email: $('Okta People').item.json.email, teamName: $('Okta People').item.json.teamName, error: String(JSON.stringify($json.error || $json)).slice(0, 800), note: 'Snowflake access is unaffected. Re-run Provision All Teams once Okta can activate users.' }).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\") }}'), 'AGENT'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
         }
       }
     }
@@ -323,6 +344,18 @@
         [
           {
             "node": "Provision Okta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provision Okta": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Record Okta Failure",
             "type": "main",
             "index": 0
           }
