@@ -5,13 +5,14 @@
   "active": false,
   "activeVersionId": null,
   "isArchived": false,
-  "versionCounter": 10,
+  "versionCounter": 11,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
     {
       "id": "256d64bb-8dd1-4d1a-baaa-5a8233351ace",
       "name": "Team Request Form",
+      "webhookId": "96e2902e-3b69-4483-88f4-fd565d11af47",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.7,
       "position": [
@@ -33,14 +34,14 @@
           "buttonLabel": "Start",
           "path": "minerva-team-setup"
         }
-      },
-      "webhookId": "96e2902e-3b69-4483-88f4-fd565d11af47"
+      }
     },
     {
       "id": "a0b4df82-9a91-4adc-9e4e-9285d3606e5f",
       "name": "Count Teams",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         224,
         128
@@ -54,8 +55,7 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "b052d0a2-5842-48a0-9e1c-76bbba053358",
@@ -90,6 +90,7 @@
     {
       "id": "1a758f51-2e88-4a43-9afe-6956cebe0336",
       "name": "Existing Team?",
+      "webhookId": "1ee1aabf-187a-4b14-bafb-664e5d9d5a98",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -122,8 +123,7 @@
           "formTitle": "Existing Team",
           "buttonLabel": "Next"
         }
-      },
-      "webhookId": "1ee1aabf-187a-4b14-bafb-664e5d9d5a98"
+      }
     },
     {
       "id": "17fdbe0e-d1aa-49b9-b539-fb5e8b08b9e4",
@@ -160,6 +160,7 @@
       "name": "Get Teams",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         1120,
         0
@@ -173,8 +174,7 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "86236150-09db-429f-95e1-9c328e7a43d0",
@@ -194,6 +194,7 @@
     {
       "id": "c14377d6-937e-4fe7-b975-8cadb0b03dad",
       "name": "Select Team",
+      "webhookId": "1c9bab0f-eab3-4114-92c8-7ff36b1eae19",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -208,14 +209,14 @@
           "formTitle": "Select Your Team",
           "buttonLabel": "Next"
         }
-      },
-      "webhookId": "1c9bab0f-eab3-4114-92c8-7ff36b1eae19"
+      }
     },
     {
       "id": "8218bf67-4bd0-4e83-ac0f-80b8b852e1d9",
       "name": "Load Team",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         1792,
         0
@@ -229,14 +230,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "f56de0a2-7ed6-4038-9c11-50a5d51db503",
       "name": "Defaults (Existing Team)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         2016,
         0
@@ -245,8 +246,7 @@
         "mode": "runOnceForAllItems",
         "language": "javaScript",
         "jsCode": "const r = $('Load Team').first().json;\nconst areaNames = { FOOD: 'Food', SPEC: 'Specialized', AGT: 'Ag&Trade', CORP: 'Corporate Functions' };\nconst lines = v => String(v || '').split(',').filter(Boolean).join('\\n');\nreturn [{ json: { mode: 'UPDATE', teamId: r.TEAM_ID, currentTeamName: r.TEAM_NAME, area: areaNames[r.AREA_CODE] || '', subgroup: r.SUBGROUP || '', purpose: r.PURPOSE || '', leader: r.LEADER || '', owner: r.OWNER || '', architect: r.ARCHITECT || '', engineers: lines(r.ENGINEERS), consumers: lines(r.CONSUMERS), analysts: lines(r.ANALYSTS) } }];"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "68fb51c4-f139-40c6-9103-feba569c8909",
@@ -281,6 +281,7 @@
     {
       "id": "4f3f8004-179b-4c4e-bf31-eaf993bff5c7",
       "name": "Team Identity",
+      "webhookId": "81bbf99e-89fb-47ce-8d97-d0b4fbd5e0c3",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -295,8 +296,7 @@
           "formTitle": "Team Identity",
           "buttonLabel": "Next"
         }
-      },
-      "webhookId": "81bbf99e-89fb-47ce-8d97-d0b4fbd5e0c3"
+      }
     },
     {
       "id": "fd435f2f-2816-4edb-813c-a1fcc75d00b3",
@@ -316,6 +316,7 @@
     {
       "id": "95adc351-7ddc-4a6b-bf94-d7dfc15bdd69",
       "name": "Team Roles",
+      "webhookId": "569a7203-4d78-45dd-8295-b64ec5676db9",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -330,14 +331,14 @@
           "formTitle": "Team Roles",
           "buttonLabel": "Submit"
         }
-      },
-      "webhookId": "569a7203-4d78-45dd-8295-b64ec5676db9"
+      }
     },
     {
       "id": "74557131-df69-4286-87d8-71f263b53144",
       "name": "Check Name Conflict",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         3136,
         128
@@ -351,8 +352,7 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "a73bb7ac-91dd-42a9-8747-beb1170fede2",
@@ -404,6 +404,7 @@
       "name": "Upsert TEAM",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         3808,
         32
@@ -417,14 +418,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "bb8717b6-aefa-45f7-8ad7-379174a2b0f5",
       "name": "Clear Old Members",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         4032,
         32
@@ -438,14 +439,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "89349db8-18e1-49dc-bfd4-68042e03ce3c",
       "name": "Insert TEAM_MEMBER",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         4256,
         32
@@ -459,14 +460,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "98d52121-67fc-4406-8067-61d38a1b24af",
       "name": "Insert TEAM_REQUEST",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         4480,
         32
@@ -480,14 +481,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "4ca0231c-b844-4d93-ab36-4933e5be7c31",
       "name": "Insert AUDIT_EVENT",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         4704,
         32
@@ -501,12 +502,12 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "7128371e-7141-493e-aa87-a40332338a59",
       "name": "Success Page",
+      "webhookId": "0570cb41-e28c-46c4-818b-7ee8cb0b5e24",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -518,12 +519,12 @@
         "respondWith": "text",
         "completionTitle": "Team saved",
         "completionMessage": "=Team {{ $('Validate Submission').first().json.teamName }} is set up. Request ID: {{ $('Validate Submission').first().json.requestId }}. A pull request with this change was opened in Minerva-Agentic/minerva-teams and merges itself once validation passes."
-      },
-      "webhookId": "0570cb41-e28c-46c4-818b-7ee8cb0b5e24"
+      }
     },
     {
       "id": "971dcad1-dfdf-4864-aa3c-7b50d7070ab4",
       "name": "Error Page",
+      "webhookId": "3418ba0c-0072-450d-ac3f-60c683066418",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -535,14 +536,15 @@
         "respondWith": "text",
         "completionTitle": "Please fix and resubmit",
         "completionMessage": "={{ $json.errorText }}"
-      },
-      "webhookId": "3418ba0c-0072-450d-ac3f-60c683066418"
+      }
     },
     {
       "id": "c68ec62b-ec45-40e5-9b74-eff28c4ac9ab",
       "name": "Get Area Teams",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         2600,
         -300
@@ -556,9 +558,7 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "9f320af7-8706-4077-ad8b-956710712f38",
@@ -621,6 +621,7 @@
     {
       "id": "e5ce34d7-46f3-441b-a24b-21d626805a1f",
       "name": "Add More Members?",
+      "webhookId": "7ead0c9e-6398-4944-a199-4009257f1b05",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -635,8 +636,7 @@
           "buttonLabel": "Next",
           "formTitle": "Keep Building Your Team"
         }
-      },
-      "webhookId": "7ead0c9e-6398-4944-a199-4009257f1b05"
+      }
     },
     {
       "id": "788bfff3-3079-4853-bc72-2fb87f34d4d4",
@@ -673,6 +673,7 @@
       "name": "Get Role Counts",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         5640,
         -400
@@ -686,12 +687,12 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "12576c25-a2fe-4ba6-9d92-26d3b464a305",
       "name": "Add Members",
+      "webhookId": "09db9e4e-da72-4c5b-814b-917d7c87d1fa",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -734,8 +735,7 @@
           "buttonLabel": "Add",
           "formTitle": "Add Team Members"
         }
-      },
-      "webhookId": "09db9e4e-da72-4c5b-814b-917d7c87d1fa"
+      }
     },
     {
       "id": "c6c2fe76-c649-4d9f-b258-dfd54e986b2f",
@@ -787,6 +787,7 @@
       "name": "Merge New Members",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         6520,
         -500
@@ -800,14 +801,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "c55d84e4-2650-4745-9753-ef807c6c811f",
       "name": "Audit Additions",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         6740,
         -500
@@ -821,12 +822,12 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "3eb600f7-3bb0-4b6f-85d1-b7771dd2855b",
       "name": "Addition Errors",
+      "webhookId": "89982a1f-f7fa-40ed-b3ab-a38d54d427e9",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -841,14 +842,14 @@
           "buttonLabel": "Back",
           "formTitle": "Please Fix and Try Again"
         }
-      },
-      "webhookId": "89982a1f-f7fa-40ed-b3ab-a38d54d427e9"
+      }
     },
     {
       "id": "7b9738f6-7de6-4a0c-abb8-b02eab41f4f7",
       "name": "Publish to GitHub",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
+      "executeOnce": true,
       "position": [
         5640,
         -100
@@ -903,14 +904,14 @@
             "teamId": "={{ $('Validate Submission').first().json.teamId }}"
           }
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "0fc75486-3495-4c7b-8d4f-4831b47f30d2",
       "name": "Provision Access",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
+      "executeOnce": true,
       "position": [
         5860,
         -100
@@ -965,14 +966,15 @@
             "teamName": ""
           }
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "8260b83f-5dbe-4864-893a-8851ca7a58d3",
       "name": "Get Team Products",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         1800,
         -700
@@ -986,15 +988,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "36024931-0f07-4664-9187-5db0201a6c40",
       "name": "Build Team Home",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         2020,
         -700
@@ -1003,12 +1004,12 @@
         "jsCode": "const team = $('Load Team').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r.PRODUCT_ID);\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet table;\nif (rows.length) {\n  table = '<table style=\"width:100%;border-collapse:collapse;font-size:13px\"><tr>' + ['Data product', 'Status', 'Classification', 'Owner', 'Updated'].map(h => '<th style=\"text-align:left;border-bottom:1px solid #ccc;padding:4px\">' + h + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + [r.DISPLAY_NAME + '<br><small>' + r.PRODUCT_NAME + '</small>', r.STATUS, r.CLASSIFICATION, r.PRODUCT_OWNER, r.UPDATED].map(c => '<td style=\"padding:4px;border-bottom:1px solid #eee\">' + c + '</td>').join('') + '</tr>').join('') + '</table>';\n} else {\n  table = '<p><em>This team has no data products yet.</em></p>';\n}\nconst fields = [\n  { fieldType: 'html', html: '<p>Team <strong>' + esc(team.TEAM_NAME) + '</strong> has ' + rows.length + ' data product' + (rows.length === 1 ? '' : 's') + '.</p>' + table },\n  { fieldLabel: 'What would you like to do?', fieldName: 'action', fieldType: 'radio', requiredField: true, fieldOptions: { values: [ { option: 'Register a new data product' }, { option: 'Update team details or members' } ] } }\n];\nreturn [{ json: { homeFields: JSON.stringify(fields), productCount: rows.length } }];",
         "language": "javaScript",
         "mode": "runOnceForAllItems"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "365371f9-1193-419f-9b81-a4232da5c98c",
       "name": "Team Home",
+      "webhookId": "ee4de021-c961-4863-ab70-4bac20dce26b",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -1023,8 +1024,7 @@
           "buttonLabel": "Next",
           "formTitle": "Team Home"
         }
-      },
-      "webhookId": "ee4de021-c961-4863-ab70-4bac20dce26b"
+      }
     },
     {
       "id": "3d5e6808-8142-46d8-aec2-781401569538",
@@ -1061,20 +1061,21 @@
       "name": "Build Product Page",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         2680,
         -900
       ],
       "parameters": {
-        "jsCode": "const team = $('Load Team').first().json;\nconst owner = String(team.OWNER || team.LEADER || '').split(',')[0];\nconst fields = [\n  { fieldType: 'html', html: '<p>Registering a data product for <strong>' + team.TEAM_NAME + '</strong>. The agent checks for duplicates across all teams and fills in anything you leave blank.</p>' },\n  { fieldLabel: 'Data product name', fieldName: 'displayName', fieldType: 'text', requiredField: true, placeholder: 'e.g. Incident Metrics' },\n  { fieldLabel: 'Description', fieldName: 'description', fieldType: 'textarea', requiredField: true, placeholder: 'What data does it provide?' },\n  { fieldLabel: 'Business purpose', fieldName: 'purpose', fieldType: 'textarea', requiredField: false, placeholder: 'Which decisions or processes does it support?' },\n  { fieldLabel: 'Product owner', fieldName: 'owner', fieldType: 'email', requiredField: true, defaultValue: owner, placeholder: 'firstname_lastname@cargill.com' },\n  { fieldLabel: 'Data classification', fieldName: 'classification', fieldType: 'dropdown', requiredField: true, defaultValue: 'Let the agent suggest', fieldOptions: { values: [ { option: 'Let the agent suggest' }, { option: 'Public' }, { option: 'Internal' }, { option: 'Confidential' }, { option: 'Restricted' } ] } },\n  { fieldLabel: 'Domain / subject area', fieldName: 'domain', fieldType: 'text', requiredField: false, placeholder: 'Leave blank for the agent to suggest' },\n  { fieldLabel: 'Source systems (inputs)', fieldName: 'sources', fieldType: 'textarea', requiredField: false, placeholder: 'One per line, e.g. SAP EHS' },\n  { fieldLabel: 'Output ports', fieldName: 'outputs', fieldType: 'textarea', requiredField: false, placeholder: 'One per line, e.g. Snowflake views, API' },\n  { fieldLabel: 'Refresh frequency / SLA', fieldName: 'sla', fieldType: 'text', requiredField: false, placeholder: 'e.g. Daily by 6am ET' },\n  { fieldLabel: 'Consumers (optional)', fieldName: 'consumers', fieldType: 'textarea', requiredField: false, placeholder: 'Teams or people who will use it' }\n];\nreturn [{ json: { productFields: JSON.stringify(fields) } }];",
+        "jsCode": "// Minerva – Team Setup Form › Build Product Page\n// Product registration page. Source systems are pull-downs from the Minerva\n// source list (SOURCE_CATALOG in n8n/lib/naming.js) so names and abbreviations\n// stay controlled; anything else goes in \"Other sources\" for a data steward.\n// ---- begin n8n/lib/naming.js ----\n// Minerva naming for Snowflake (DEC-24, DEC-25). See docs/naming-conventions.md.\n//\n// This file is the single source of the naming logic. scripts/build_n8n_code.py\n// pastes it into the Code nodes of \"Minerva Tool – Register Data Product\" and\n// \"Minerva – Product Provisioner\"; n8n/lib/naming.test.js tests it.\n// Keep it dependency-free plain JavaScript.\n\nconst MINERVA_ENVS = { SBX: 'snd', DEV: 'dev', UAT: 'qa', PROD: 'prd' };\nconst SMALLEST_WH_ENVS = ['snd', 'dev'];\nconst LAYERS = ['curated', 'serving', 'internal'];\nconst ENV_WORDS = ['snd', 'sbx', 'sandbox', 'dev', 'qa', 'uat', 'stg', 'staging', 'prd', 'prod', 'production', 'test'];\nconst TAG_SCHEMA = 'MINERVA_AGENTIC.TEAM_SETUP';\nconst IDENT = /^[A-Z][A-Z0-9_]*$/;\n\n// Lowercase token: letters, digits and single underscores.\nfunction tok(v) {\n  return String(v == null ? '' : v).toLowerCase()\n    .replace(/&/g, ' and ')\n    .replace(/[^a-z0-9]+/g, '_')\n    .replace(/^_+|_+$/g, '');\n}\n\nfunction parseList(v) {\n  if (Array.isArray(v)) return v;\n  const s = String(v == null ? '' : v).trim();\n  if (!s) return [];\n  if (s[0] === '[') {\n    try { const a = JSON.parse(s); return Array.isArray(a) ? a : null; } catch (e) { return null; }\n  }\n  return s.split(/[,;\\n]/).map(x => x.trim()).filter(Boolean);\n}\n\n// Controlled list of source platforms (registration pull-downs). `code` is the\n// abbreviation used in object names (LH_<code>_<instance>), so it is short,\n// lowercase and stable. Proposed by the platform team; replace with the Minerva\n// abbreviations.yaml values when they are available. Kind FILE = no system\n// connection (file drop, collaboration site); it is loaded by the ingestion\n// workflow like any other source.\n// [code, display name, category, kind, aliases]\nconst SOURCE_CATALOG = [\n  ['sap', 'SAP ERP (ECC)', 'ERP', 'SYSTEM', ['sap ecc', 'ecc', 'sap r3', 'r3', 'r/3']],\n  ['sap_s4', 'SAP S/4HANA', 'ERP', 'SYSTEM', ['s4', 's/4', 's4hana', 's/4hana', 'sap s4hana', 'sap s/4hana']],\n  ['sap_bw', 'SAP BW / BW/4HANA', 'ERP', 'SYSTEM', ['bw', 'bw4hana', 'sap bw4hana', 'sap bw/4hana']],\n  ['jde', 'Oracle JD Edwards', 'ERP', 'SYSTEM', ['jd edwards', 'jdedwards', 'oracle jde']],\n  ['oracle_ebs', 'Oracle E-Business Suite', 'ERP', 'SYSTEM', ['ebs', 'oracle e business suite']],\n  ['oracle_erp', 'Oracle Fusion Cloud ERP', 'ERP', 'SYSTEM', ['oracle fusion', 'fusion', 'oracle cloud erp']],\n  ['d365', 'Microsoft Dynamics 365', 'ERP', 'SYSTEM', ['dynamics', 'dynamics 365', 'ms dynamics', 'dynamics ax', 'ax', 'd365 fo']],\n  ['infor', 'Infor (M3 / LN)', 'ERP', 'SYSTEM', ['infor m3', 'm3', 'infor ln']],\n  ['netsuite', 'Oracle NetSuite', 'ERP', 'SYSTEM', ['oracle netsuite']],\n  ['sfdc', 'Salesforce', 'CRM / SaaS', 'SYSTEM', ['salesforce', 'sales force', 'salesforce com']],\n  ['servicenow', 'ServiceNow', 'CRM / SaaS', 'SYSTEM', ['service now']],\n  ['workday', 'Workday', 'CRM / SaaS', 'SYSTEM', []],\n  ['sap_sf', 'SAP SuccessFactors', 'CRM / SaaS', 'SYSTEM', ['successfactors', 'success factors']],\n  ['ariba', 'SAP Ariba', 'CRM / SaaS', 'SYSTEM', ['sap ariba']],\n  ['coupa', 'Coupa', 'CRM / SaaS', 'SYSTEM', []],\n  ['blue_yonder', 'Blue Yonder (JDA)', 'CRM / SaaS', 'SYSTEM', ['blueyonder', 'jda']],\n  ['pi', 'AVEVA PI (OSIsoft PI historian)', 'Plant / IoT', 'SYSTEM', ['osisoft', 'osisoft pi', 'osi pi', 'aveva pi', 'pi historian']],\n  ['oracle', 'Oracle Database', 'Database', 'SYSTEM', ['oracle db', 'oracle database']],\n  ['sqlserver', 'Microsoft SQL Server / Azure SQL', 'Database', 'SYSTEM', ['sql server', 'mssql', 'ms sql', 'azure sql']],\n  ['postgres', 'PostgreSQL', 'Database', 'SYSTEM', ['postgresql']],\n  ['mysql', 'MySQL', 'Database', 'SYSTEM', []],\n  ['db2', 'IBM Db2 (incl. AS/400)', 'Database', 'SYSTEM', ['ibm db2', 'as400', 'as 400', 'iseries']],\n  ['teradata', 'Teradata', 'Database', 'SYSTEM', []],\n  ['hana', 'SAP HANA (database)', 'Database', 'SYSTEM', ['sap hana']],\n  ['snowflake', 'Snowflake (share or other account)', 'Database', 'SYSTEM', []],\n  ['databricks', 'Databricks', 'Database', 'SYSTEM', []],\n  ['mongodb', 'MongoDB', 'Database', 'SYSTEM', ['mongo']],\n  ['bigquery', 'Google BigQuery', 'Database', 'SYSTEM', ['big query']],\n  ['redshift', 'Amazon Redshift', 'Database', 'SYSTEM', []],\n  ['api', 'REST / SOAP API', 'API / Stream', 'SYSTEM', ['rest', 'rest api', 'soap', 'web service']],\n  ['kafka', 'Kafka / event stream', 'API / Stream', 'SYSTEM', ['confluent', 'event hub', 'eventhub', 'event stream']],\n  ['edi', 'EDI (X12 / EDIFACT)', 'API / Stream', 'SYSTEM', ['x12', 'edifact']],\n  ['csv', 'CSV file', 'File', 'FILE', ['csv file']],\n  ['flatfile', 'Flat file (delimited / fixed-width text)', 'File', 'FILE', ['flat file', 'txt', 'text file', 'fixed width', 'delimited']],\n  ['excel', 'Excel workbook', 'File', 'FILE', ['xlsx', 'xls', 'spreadsheet']],\n  ['json', 'JSON file', 'File', 'FILE', ['json file']],\n  ['xml', 'XML file', 'File', 'FILE', ['xml file']],\n  ['parquet', 'Parquet file', 'File', 'FILE', ['parquet file']],\n  ['sharepoint', 'SharePoint', 'File', 'FILE', ['sharepoint online', 'spo', 'share point']],\n  ['onedrive', 'OneDrive', 'File', 'FILE', ['one drive']],\n  ['sftp', 'SFTP / FTP drop', 'File', 'FILE', ['ftp', 'ftps']],\n  ['s3', 'Amazon S3', 'File', 'FILE', ['aws s3', 'amazon s3']],\n  ['adls', 'Azure Data Lake / Blob Storage', 'File', 'FILE', ['azure blob', 'blob', 'blob storage', 'azure data lake']],\n];\nconst CATALOG_INDEX = (() => {\n  const m = {};\n  for (const [code, name, , , aliases] of SOURCE_CATALOG) {\n    for (const k of [code, name].concat(aliases)) m[tok(k)] = code;\n  }\n  return m;\n})();\nconst catalogEntry = code => SOURCE_CATALOG.find(c => c[0] === code) || null;\n\n// Map what the user picked or typed to a catalog code. \"other:<name>\" (or\n// other=true) keeps a non-catalog system as a proposal for the data steward.\nfunction matchSource(system) {\n  const raw = String(system == null ? '' : system).trim();\n  const m = raw.match(/^other\\s*[:\\-]\\s*(.+)$/i);\n  if (m) return { code: tok(m[1]), catalog: false };\n  const t = tok(raw);\n  if (CATALOG_INDEX[t]) return { code: CATALOG_INDEX[t], catalog: true };\n  return { code: t, catalog: false, unknown: true };\n}\n\nfunction suggestSources(system, max) {\n  const t = tok(system);\n  if (!t) return [];\n  const words = t.split('_');\n  const scored = SOURCE_CATALOG.map(c => {\n    const keys = [c[0], tok(c[1])].concat(c[4].map(tok));\n    let score = 0;\n    for (const k of keys) {\n      if (k.includes(t) || t.includes(k)) score = Math.max(score, 3);\n      for (const w of words) if (w.length > 1 && k.split('_').includes(w)) score = Math.max(score, 2);\n    }\n    return { c, score };\n  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);\n  return scored.slice(0, max || 3).map(x => x.c[0] + ' (' + x.c[1] + ')');\n}\n\nconst truthy = v => v === true || /^(true|yes|y|1)$/i.test(String(v == null ? '' : v).trim());\nconst UNKNOWN = /^(not sure|unsure|unknown|tbd|n\\/?a|none( yet)?|don'?t know)\\b/i;\n\n// One source: {system, instance?, cdp?, kind?} or a string \"SAP/TC2\", \"SAP:TC2\".\nfunction parseSource(x) {\n  if (x == null) return null;\n  if (typeof x === 'string') {\n    const s = x.trim();\n    if (!s || UNKNOWN.test(s)) return null;\n    const parts = s.split(/[\\/|]/);\n    return fromCatalog(parts[0], parts.slice(1).join(' '), false, s);\n  }\n  const rawSys = x.system || x.sourceSystem || x.name;\n  if (!tok(rawSys) || UNKNOWN.test(String(rawSys || ''))) return null;\n  const sys = truthy(x.other) && !/^other\\s*[:\\-]/i.test(String(rawSys)) ? 'other: ' + rawSys : rawSys;\n  const label = [rawSys, x.instance || x.sourceInstance].filter(Boolean).join(' ').trim();\n  return fromCatalog(sys, x.instance || x.sourceInstance || '', truthy(x.cdp), label);\n}\n\nfunction fromCatalog(sys, inst, cdp, label) {\n  const m = matchSource(sys);\n  const e = m.catalog ? catalogEntry(m.code) : null;\n  return {\n    system: m.code, instance: tok(inst), cdp: !!cdp,\n    kind: e && e[3] === 'FILE' ? 'MANUAL' : 'SYSTEM',\n    label: String(label || '').trim() || m.code,\n    catalog: m.catalog, unknown: !!m.unknown, category: e ? e[2] : 'Other',\n    displayName: e ? e[1] : String(sys).replace(/^other\\s*[:\\-]\\s*/i, '').trim(),\n  };\n}\n\n// Validate and normalize what registration collects. Pure; no I/O.\n// ctx: { teamName, areaCode, displayName, owningEntity, dataLayers, servingPurpose, sources, existingBases, keepName, sourcesTrusted }\n// sourcesTrusted: sources come from SOURCE_REGISTRY (already checked at registration).\nfunction normalizeRegistration(ctx) {\n  const errors = [], warnings = [];\n  const team = tok(ctx.teamName);\n  const area = tok(ctx.areaCode);\n\n  // Owning entity: the team (default) or its enterprise/function. Other values\n  // need the Minerva subgroup list (REF_SUBGROUP_ABBR), which is not loaded yet.\n  const oe = tok(ctx.owningEntity) || team;\n  let owningEntityLevel = null;\n  if (oe === team) owningEntityLevel = 'SUBGROUP';\n  else if (area && oe === area) owningEntityLevel = 'FUNCTION';\n  else errors.push('Owning entity \"' + oe + '\" must be the team (' + team + ')' + (area ? ' or its enterprise/function (' + area + ')' : '') + '.');\n\n  // Product name token: drop leading words that repeat the owning entity or team.\n  let words = tok(ctx.displayName).split('_').filter(Boolean);\n  const strip = new Set(oe.split('_').concat(team.split('_')));\n  const removed = [];\n  // keepName: the Provisioner re-derives names from a stored SHORT_NAME and must not strip again.\n  while (!ctx.keepName && words.length > 1 && strip.has(words[0])) removed.push(words.shift());\n  if (removed.length) warnings.push('Dropped \"' + removed.join('_') + '\" from the product name; the owning entity already says it.');\n  const product = words.join('_');\n  if (!product) errors.push('Data product name is required.');\n  else if (!/^[a-z]/.test(product)) errors.push('Product name must start with a letter: ' + product);\n  const envHits = words.filter(w => ENV_WORDS.includes(w));\n  if (envHits.length) errors.push('Product name must not contain an environment word (' + envHits.join(', ') + ').');\n\n  // Layers.\n  const rawLayers = parseList(ctx.dataLayers);\n  let dataLayers = ['curated'];\n  if (rawLayers === null) errors.push('dataLayers is not a valid list.');\n  else if (rawLayers.length) {\n    const asked = rawLayers.map(tok).filter(Boolean);\n    const bad = asked.filter(l => !LAYERS.includes(l));\n    if (bad.length) errors.push('Unknown data layer(s): ' + bad.join(', ') + '. Use curated, serving or internal.');\n    dataLayers = LAYERS.filter(l => asked.includes(l));\n    if (!dataLayers.length) dataLayers = ['curated'];\n  }\n  let servingPurpose = tok(ctx.servingPurpose);\n  if (dataLayers.includes('serving')) {\n    if (!servingPurpose) errors.push('A serving layer needs a purpose (e.g. reporting).');\n    else if (servingPurpose.split('_').some(w => ENV_WORDS.includes(w))) errors.push('Serving purpose must not contain an environment word.');\n  } else if (servingPurpose) {\n    warnings.push('Serving purpose ignored: there is no serving layer.');\n    servingPurpose = '';\n  }\n\n  // Sources.\n  const rawSources = parseList(ctx.sources);\n  const sources = [];\n  if (rawSources === null) errors.push('sources is not a valid list.');\n  else {\n    const seen = new Set();\n    for (const x of rawSources) {\n      const s = parseSource(x);\n      if (!s) continue;\n      if (!/^[a-z]/.test(s.system)) { errors.push('Source system must start with a letter: ' + s.system); continue; }\n      if (s.unknown && !ctx.sourcesTrusted) {\n        const sug = suggestSources(s.system);\n        errors.push('Source system \"' + s.label + '\" is not in the Minerva source list. ' + (sug.length ? 'Did you mean ' + sug.join(', ') + '? ' : '') + 'Pick one from the list, or enter it as \"other: <name>\" so a data steward can add it.');\n        continue;\n      }\n      if (!s.catalog) warnings.push('Source \"' + s.displayName + '\" is not in the Minerva source list; it is recorded as a proposal for the data steward.');\n      const key = s.system + '/' + s.instance;\n      if (seen.has(key)) continue;\n      seen.add(key);\n      sources.push(s);\n    }\n  }\n\n  const dbBase = oe + '_' + product;\n  const existing = (ctx.existingBases || []).map(tok);\n  if (product && existing.includes(dbBase)) errors.push('A data product named ' + dbBase + ' already exists.');\n\n  return {\n    errors, warnings, team, owningEntity: oe, owningEntityLevel, product,\n    dataLayers, servingPurpose, sources, sourcesUnknown: sources.length === 0, dbBase,\n  };\n}\n\nconst up = parts => parts.filter(Boolean).join('_').toUpperCase();\n\n// Team-level names for one environment: the warehouse and the persona roles\n// are per team; databases are per product (resolveNames).\nfunction resolveTeamNames(team, stage, tSize) {\n  const env = MINERVA_ENVS[stage];\n  if (!env) throw new Error('Unknown environment stage: ' + stage);\n  const t = tok(team);\n  return {\n    team: t, stage, env,\n    warehouse: {\n      name: up([t, env, 'wh']),\n      size: SMALLEST_WH_ENVS.includes(env) ? 'XSMALL' : (String(tSize || '').toUpperCase() || 'XSMALL'),\n    },\n    roles: {\n      procDataEngineer: up([t, env, 'procdataengineer']),\n      procIngestionEngineer: up([t, env, 'procingestionengineer']),\n      dataEngineer: up([t, env, 'dataengineer']),\n      dataConsumer: up([t, env, 'dataconsumer']),\n    },\n  };\n}\n\n// Every object name for every environment. Roles and warehouses are per team;\n// the database is per product. Pure; no I/O.\n// n: { team, owningEntity, product, dataLayers, servingPurpose, sources, subgroup?, tSize? }\nfunction resolveNames(n) {\n  const schemas = [];\n  for (const s of n.sources || []) {\n    const label = [s.system, s.instance].filter(Boolean).join('_');\n    schemas.push({ name: up(['lh', s.cdp ? 'cdp' : '', s.system, s.instance]), group: 'LH', layer: 'raw', source: label, cdp: !!s.cdp, system: s.system, instance: s.instance || '' });\n    schemas.push({ name: up(['lh', s.system, s.instance, 'raw_serving']), group: 'LH', layer: 'raw_serving', source: label, cdp: !!s.cdp, system: s.system, instance: s.instance || '' });\n  }\n  for (const l of LAYERS.filter(x => (n.dataLayers || ['curated']).includes(x))) {\n    schemas.push({ name: up(['cmp', l, l === 'serving' ? n.servingPurpose : '']), group: 'CMP', layer: l });\n  }\n  const environments = {};\n  for (const stage of Object.keys(MINERVA_ENVS)) {\n    const t = resolveTeamNames(n.team, stage, n.tSize);\n    environments[stage] = {\n      env: t.env,\n      database: up([n.owningEntity, n.product, t.env]),\n      warehouse: t.warehouse,\n      roles: t.roles,\n      schemas: schemas.map(s => Object.assign({}, s)),\n    };\n  }\n  return {\n    version: 1, convention: 'DEC-24/DEC-25',\n    team: n.team, owningEntity: n.owningEntity, product: n.product, subgroup: n.subgroup || '',\n    dataLayers: n.dataLayers, servingPurpose: n.servingPurpose || '',\n    environments,\n  };\n}\n\n// DDL for the empty sandbox (SND) structure. Returns [{kind, sql}]; kind 'tag'\n// statements are best-effort (object tagging needs Enterprise edition).\nfunction buildEnvDdl(names, stage, meta) {\n  const e = names.environments[stage];\n  const esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\n  const id = v => { if (!IDENT.test(v)) throw new Error('Unsafe identifier: ' + v); return v; };\n  const DB = id(e.database), WH = id(e.warehouse.name);\n  const PDE = id(e.roles.procDataEngineer), PIN = id(e.roles.procIngestionEngineer);\n  const size = id(e.warehouse.size);\n  const what = 'Minerva ' + e.env + ' data product ' + (meta.displayName || names.product) + ' (' + (meta.classification || 'unclassified') + ')';\n  const DE = id(e.roles.dataEngineer), DC = id(e.roles.dataConsumer);\n  const out = buildTeamDdl({ team: names.team, env: e.env, warehouse: e.warehouse, roles: e.roles });\n  const add = (kind, sql) => out.push({ kind, sql });\n  const T = TAG_SCHEMA + '.';\n  add('database', 'CREATE DATABASE IF NOT EXISTS ' + DB + \" COMMENT = '\" + esc(what) + \"'\");\n  add('database', 'DROP SCHEMA IF EXISTS ' + DB + '.PUBLIC');\n  add('database', 'GRANT OWNERSHIP ON DATABASE ' + DB + ' TO ROLE ' + PDE + ' COPY CURRENT GRANTS');\n  add('database', 'GRANT USAGE ON DATABASE ' + DB + ' TO ROLE ' + PIN);\n  if (e.env !== 'snd') add('database', 'GRANT USAGE ON DATABASE ' + DB + ' TO ROLE ' + DC);\n  for (const s of e.schemas) {\n    const S = DB + '.' + id(s.name);\n    const note = s.group === 'LH' ? 'Lakehouse ' + s.layer + ' for source ' + s.source + '; loaded only by the ingestion workflow' : 'Compute ' + s.layer + ' layer';\n    add('schema', 'CREATE SCHEMA IF NOT EXISTS ' + S + \" WITH MANAGED ACCESS COMMENT = '\" + esc(note) + \"'\");\n    if (s.group === 'LH') {\n      add('schema', 'GRANT OWNERSHIP ON SCHEMA ' + S + ' TO ROLE ' + PIN + ' COPY CURRENT GRANTS');\n      add('schema', 'GRANT USAGE ON SCHEMA ' + S + ' TO ROLE ' + PDE);\n      add('schema', 'GRANT SELECT ON FUTURE TABLES IN SCHEMA ' + S + ' TO ROLE ' + PDE);\n      add('schema', 'GRANT SELECT ON FUTURE VIEWS IN SCHEMA ' + S + ' TO ROLE ' + PDE);\n    } else {\n      add('schema', 'GRANT OWNERSHIP ON SCHEMA ' + S + ' TO ROLE ' + PDE + ' COPY CURRENT GRANTS');\n      // Human personas: none in SND (registration-only, OC-08). Read CMP_ schemas\n      // in DEV/QA/PRD; engineers write tables/views only in DEV. Never CREATE SCHEMA.\n      if (e.env === 'snd') continue;\n      add('grant', 'GRANT USAGE ON SCHEMA ' + S + ' TO ROLE ' + DC);\n      add('grant', 'GRANT SELECT ON FUTURE TABLES IN SCHEMA ' + S + ' TO ROLE ' + DC);\n      add('grant', 'GRANT SELECT ON FUTURE VIEWS IN SCHEMA ' + S + ' TO ROLE ' + DC);\n      if (e.env === 'dev') add('grant', 'GRANT CREATE TABLE, CREATE VIEW ON SCHEMA ' + S + ' TO ROLE ' + DE);\n    }\n  }\n  // Tags (best effort).\n  const tagSet = pairs => pairs.filter(p => p[1] !== '' && p[1] != null).map(p => T + p[0] + \" = '\" + esc(p[1]) + \"'\").join(', ');\n  add('tag', 'ALTER DATABASE ' + DB + ' SET TAG ' + tagSet([['OWNING_ENTITY', names.owningEntity], ['PRODUCT_NAME', names.product], ['ENV', e.env], ['SUBGROUP', names.subgroup]]));\n  add('tag', 'ALTER WAREHOUSE ' + WH + ' SET TAG ' + tagSet([['OWNING_ENTITY', names.team], ['ENV', e.env]]));\n  for (const s of e.schemas) {\n    const pairs = [['DATA_LAYER', s.layer]];\n    if (s.group === 'LH') pairs.push(['SRC_SYS_NAME', s.system], ['SRC_SYS_INSTANCE', s.instance], ['CDP', s.cdp ? 'true' : 'false']);\n    add('tag', 'ALTER SCHEMA ' + DB + '.' + s.name + ' SET TAG ' + tagSet(pairs));\n  }\n  return out;\n}\n\n// Team-level objects for one environment: Proc roles (service identities only),\n// persona roles and the warehouse. t: resolveTeamNames() output (or an\n// environment from resolveNames plus team). Returns [{kind, sql}].\nfunction buildTeamDdl(t) {\n  const esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\n  const id = v => { if (!IDENT.test(v)) throw new Error('Unsafe identifier: ' + v); return v; };\n  const WH = id(t.warehouse.name), size = id(t.warehouse.size);\n  const PDE = id(t.roles.procDataEngineer), PIN = id(t.roles.procIngestionEngineer);\n  const DE = id(t.roles.dataEngineer), DC = id(t.roles.dataConsumer);\n  const out = [];\n  const add = (kind, sql) => out.push({ kind, sql });\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + PDE + \" COMMENT = 'Proc role: owns \" + esc(t.team) + ' ' + t.env + \" product databases and CMP_ schemas; service identities only'\");\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + PIN + \" COMMENT = 'Proc role: owns \" + esc(t.team) + ' ' + t.env + \" LH_ (lakehouse) schemas; ingestion workflow only'\");\n  for (const r of [PDE, PIN]) {\n    add('role', 'GRANT ROLE ' + r + ' TO ROLE N8N_AGENT_ROLE');\n    add('role', 'GRANT ROLE ' + r + ' TO ROLE SYSADMIN');\n  }\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + DC + \" COMMENT = 'Persona role: \" + esc(t.team) + ' ' + t.env + \" data consumers (read CMP_ schemas)'\");\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + DE + \" COMMENT = 'Persona role: \" + esc(t.team) + ' ' + t.env + \" data engineers\" + (t.env === 'dev' ? ' (write CMP_ tables and views)' : ' (read only)') + \"'\");\n  add('role', 'GRANT ROLE ' + DC + ' TO ROLE ' + DE);\n  add('role', 'GRANT ROLE ' + DE + ' TO ROLE SYSADMIN');\n  add('warehouse', 'CREATE WAREHOUSE IF NOT EXISTS ' + WH + \" WITH WAREHOUSE_SIZE = '\" + size + \"' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE COMMENT = 'Minerva \" + t.env + ' warehouse for ' + esc(t.team) + \"'\");\n  if (SMALLEST_WH_ENVS.includes(t.env)) add('warehouse', 'ALTER WAREHOUSE ' + WH + \" SET WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60\");\n  add('warehouse', 'GRANT USAGE ON WAREHOUSE ' + WH + ' TO ROLE ' + PIN);\n  add('warehouse', 'GRANT USAGE ON WAREHOUSE ' + WH + ' TO ROLE ' + DC);\n  add('warehouse', 'GRANT OWNERSHIP ON WAREHOUSE ' + WH + ' TO ROLE ' + PDE + ' COPY CURRENT GRANTS');\n  return out;\n}\n\n// Persona grants for team members. map: REF_ROLE_ACCESS rows [{member, tier}]\n// (tier DATAENGINEER or DATACONSUMER; legacy ENGINEER/READER/OWNER accepted).\n// Default: only DATA_ENGINEER is an engineer (D-6: architects are technical\n// analysts). Engineers become consumers in PRD. Humans never get a Proc role and\n// never own anything. members: [{email, role}]. Returns [{kind, sql, email, role, level}].\nfunction buildMemberGrants(t, members, map) {\n  const tierOf = {};\n  for (const r of map || []) if (r && r.member) tierOf[r.member] = /ENGINEER/.test(String(r.tier)) ? 'DATAENGINEER' : 'DATACONSUMER';\n  const out = [];\n  const best = new Map();\n  for (const m of members || []) {\n    if (!m || !m.email) continue;\n    const tier = tierOf[m.role] || (m.role === 'DATA_ENGINEER' ? 'DATAENGINEER' : 'DATACONSUMER');\n    const level = tier === 'DATAENGINEER' && t.env !== 'prd' ? 'DATAENGINEER' : 'DATACONSUMER';\n    const email = String(m.email).toLowerCase();\n    const prev = best.get(email);\n    if (!prev || (prev === 'DATACONSUMER' && level === 'DATAENGINEER')) best.set(email, level);\n  }\n  for (const [email, level] of best) {\n    const role = level === 'DATAENGINEER' ? t.roles.dataEngineer : t.roles.dataConsumer;\n    if (/_PROC/.test(role)) throw new Error('Refusing to grant a Proc role to a person');\n    const user = email.toUpperCase().replace(/\"/g, '\"\"');\n    out.push({ kind: 'member', sql: 'GRANT ROLE ' + role + ' TO USER \"' + user + '\"', email, user, role, level });\n  }\n  return out;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { MINERVA_ENVS, SOURCE_CATALOG, tok, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };\n}\n// ---- end n8n/lib/naming.js ----\n\nconst team = $('Load Team').first().json;\nconst owner = String(team.OWNER || team.LEADER || '').split(',')[0];\nconst teamTok = tok(team.TEAM_NAME), areaTok = tok(team.AREA_CODE);\nconst NONE = 'None / not sure yet';\nconst sourceOptions = [{ option: NONE }].concat(SOURCE_CATALOG.map(c => ({ option: c[2] + ': ' + c[1] })));\nconst sourceRow = n => [\n  { fieldLabel: 'Source system ' + n, fieldName: 'source' + n, fieldType: 'dropdown', requiredField: false, defaultValue: NONE, fieldOptions: { values: sourceOptions } },\n  { fieldLabel: 'Instance of source ' + n, fieldName: 'instance' + n, fieldType: 'text', requiredField: false, placeholder: n === 1 ? 'e.g. TC2, Incident Management, EHS site' : '' },\n  { fieldLabel: 'Source ' + n + ' arrives through CDP?', fieldName: 'cdp' + n, fieldType: 'dropdown', requiredField: false, defaultValue: 'No', fieldOptions: { values: [{ option: 'No' }, { option: 'Yes' }] } },\n];\nconst fields = [\n  { fieldType: 'html', html: '<p>Registering a data product for <strong>' + team.TEAM_NAME + '</strong>. The agent checks for duplicates across all teams and fills in anything you leave blank. An empty sandbox database is created for Public and Internal products.</p>' },\n  { fieldLabel: 'Data product name', fieldName: 'displayName', fieldType: 'text', requiredField: true, placeholder: 'e.g. Incident Metrics (no team or environment words)' },\n  { fieldLabel: 'Description', fieldName: 'description', fieldType: 'textarea', requiredField: true, placeholder: 'What data does it provide?' },\n  { fieldLabel: 'Business purpose', fieldName: 'purpose', fieldType: 'textarea', requiredField: false, placeholder: 'Which decisions or processes does it support?' },\n  { fieldLabel: 'Product owner', fieldName: 'owner', fieldType: 'email', requiredField: true, defaultValue: owner, placeholder: 'firstname_lastname@cargill.com' },\n  { fieldLabel: 'Data classification', fieldName: 'classification', fieldType: 'dropdown', requiredField: true, defaultValue: 'Let the agent suggest', fieldOptions: { values: [ { option: 'Let the agent suggest' }, { option: 'Public' }, { option: 'Internal' }, { option: 'Confidential' }, { option: 'Restricted' } ] } },\n  { fieldLabel: 'Domain / subject area', fieldName: 'domain', fieldType: 'text', requiredField: false, placeholder: 'Leave blank for the agent to suggest' },\n  { fieldLabel: 'Owning entity', fieldName: 'owningEntity', fieldType: 'dropdown', requiredField: true, defaultValue: 'Team: ' + teamTok, fieldOptions: { values: [{ option: 'Team: ' + teamTok }].concat(areaTok ? [{ option: 'Enterprise function: ' + areaTok }] : []) } },\n  { fieldLabel: 'Data layers', fieldName: 'dataLayers', fieldType: 'dropdown', multiselect: true, requiredField: false, fieldOptions: { values: [{ option: 'curated' }, { option: 'serving' }, { option: 'internal' }] } },\n  { fieldLabel: 'Serving purpose (only with a serving layer)', fieldName: 'servingPurpose', fieldType: 'text', requiredField: false, placeholder: 'e.g. reporting' },\n].concat(sourceRow(1), sourceRow(2), sourceRow(3), [\n  { fieldLabel: 'Other sources', fieldName: 'otherSources', fieldType: 'textarea', requiredField: false, placeholder: 'More sources, one per line as system / instance (e.g. SAP S/4HANA / P01). Not in the list? Write other: <name> / <instance>' },\n  { fieldLabel: 'Output ports', fieldName: 'outputs', fieldType: 'textarea', requiredField: false, placeholder: 'One per line, e.g. Snowflake views, API' },\n  { fieldLabel: 'Refresh frequency / SLA', fieldName: 'sla', fieldType: 'text', requiredField: false, placeholder: 'e.g. Daily by 6am ET' },\n  { fieldLabel: 'Consumers (optional)', fieldName: 'consumers', fieldType: 'textarea', requiredField: false, placeholder: 'Teams or people who will use it' },\n]);\nreturn [{ json: { productFields: JSON.stringify(fields) } }];\n",
         "language": "javaScript",
         "mode": "runOnceForAllItems"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "ecc6a269-9d67-4f9b-8f84-85bf3749316d",
       "name": "Product Details",
+      "webhookId": "33032a26-77f4-4491-9ce7-cbb84868965b",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -1089,14 +1090,15 @@
           "buttonLabel": "Register",
           "formTitle": "Register a Data Product"
         }
-      },
-      "webhookId": "33032a26-77f4-4491-9ce7-cbb84868965b"
+      }
     },
     {
       "id": "042acff9-8601-4143-a7a9-d5b45c1f9951",
       "name": "Get All Products",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
+      "alwaysOutputData": true,
       "position": [
         3120,
         -900
@@ -1110,9 +1112,7 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "alwaysOutputData": true,
-      "executeOnce": true
+      }
     },
     {
       "id": "d518d715-5488-4924-a461-0a528f1bf678",
@@ -1129,7 +1129,7 @@
           "systemMessage": "You are the Data Product Registration Agent for Cargill's Minerva data platform. You have full authority to register data products; your output is executed directly.\n\n1. Duplicate check: compare the request with every existing data product. If it clearly describes the same data as an existing product (despite different wording, abbreviations or plurals), return decision DUPLICATE with duplicateOfProductName copied exactly from the list, and say whether it belongs to the same team (sameTeam true/false). Only call something a duplicate when confidence is at least 0.8; otherwise decision NEW.\n2. canonicalName: a short, clean Title Case product name (max 60 chars), no team or area prefix, no filler words like 'data product' or 'dataset'.\n3. classification: if the request says 'Let the agent suggest', choose Public, Internal, Confidential or Restricted. Use Restricted for personal, health, safety-incident detail or regulated data; Confidential for commercially sensitive or financial data; Internal for routine operational data; Public only if clearly meant for external release. If the user chose a classification, keep it unless it is clearly too low for the data described, in which case raise it and explain.\n4. domain: if blank, suggest a concise subject area (e.g. EHS, Supply Chain, Finance, Commercial, HR).\n5. confidence is 0 to 1; reasoning is one or two short sentences.\nReturn only the structured output."
         },
         "promptType": "define",
-        "text": "=Owning team: {{ $('Load Team').first().json.TEAM_NAME }} (subgroup: {{ $('Load Team').first().json.SUBGROUP }}; team purpose: {{ $('Load Team').first().json.PURPOSE }})\nRequested data product name: {{ $('Product Details').first().json.displayName ?? $('Product Details').first().json['Data product name'] }}\nDescription: {{ $('Product Details').first().json.description ?? $('Product Details').first().json['Description'] }}\nBusiness purpose: {{ $('Product Details').first().json.purpose ?? $('Product Details').first().json['Business purpose'] }}\nRequested classification: {{ $('Product Details').first().json.classification ?? $('Product Details').first().json['Data classification'] }}\nRequested domain: {{ $('Product Details').first().json.domain ?? $('Product Details').first().json['Domain / subject area'] }}\nSource systems: {{ $('Product Details').first().json.sources ?? $('Product Details').first().json['Source systems (inputs)'] }}\nExisting data products across ALL teams (JSON): {{ JSON.stringify($('Get All Products').all().map(i => i.json).filter(r => r.PRODUCT_ID)) }}"
+        "text": "=Owning team: {{ $('Load Team').first().json.TEAM_NAME }} (subgroup: {{ $('Load Team').first().json.SUBGROUP }}; team purpose: {{ $('Load Team').first().json.PURPOSE }})\nRequested data product name: {{ $('Product Details').first().json.displayName ?? $('Product Details').first().json['Data product name'] }}\nDescription: {{ $('Product Details').first().json.description ?? $('Product Details').first().json['Description'] }}\nBusiness purpose: {{ $('Product Details').first().json.purpose ?? $('Product Details').first().json['Business purpose'] }}\nRequested classification: {{ $('Product Details').first().json.classification ?? $('Product Details').first().json['Data classification'] }}\nRequested domain: {{ $('Product Details').first().json.domain ?? $('Product Details').first().json['Domain / subject area'] }}\nSource systems: {{ [1, 2, 3].map(n => [$('Product Details').first().json['source' + n], $('Product Details').first().json['instance' + n]].filter(Boolean).join(' / ')).filter(v => v && !/^None/.test(v)).concat(String($('Product Details').first().json.otherSources || '').split('\\n').filter(Boolean)).join('; ') || 'not given' }}\nExisting data products across ALL teams (JSON): {{ JSON.stringify($('Get All Products').all().map(i => i.json).filter(r => r.PRODUCT_ID)) }}"
       }
     },
     {
@@ -1182,7 +1182,7 @@
         -900
       ],
       "parameters": {
-        "jsCode": "const team = $('Load Team').first().json;\nconst s = $('Product Details').first().json;\nconst ag = $input.first().json.output || {};\nconst pick = (k, l) => String(s[k] ?? s[l] ?? '').trim();\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });\nconst re = /^[a-z]+(-[a-z]+)*_[a-z]+(-[a-z]+)*@cargill[.]com$/;\nconst testEmails = ['jdsmithwes@protonmail.com'];\nconst errors = [];\nconst displayName = String(ag.canonicalName || pick('displayName', 'Data product name')).trim();\nconst owner = pick('owner', 'Product owner').toLowerCase();\nif (!re.test(owner) && !testEmails.includes(owner)) errors.push('Product owner ' + owner + ' is not in firstname_lastname@cargill.com format.');\nconst allowed = ['Public', 'Internal', 'Confidential', 'Restricted'];\nlet classification = pick('classification', 'Data classification');\nif (!allowed.includes(classification) || ag.classificationChanged) classification = allowed.includes(ag.classification) ? ag.classification : 'Internal';\nconst domain = pick('domain', 'Domain / subject area') || ag.domain || '';\nif (ag.decision === 'DUPLICATE' && ag.sameTeam) errors.push('Your team already has this data product: ' + ag.duplicateOfProductName + '. ' + (ag.reasoning || ''));\nconst norm = String(displayName).toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');\nconst productName = team.TEAM_NAME + '__' + norm;\nif (!norm) errors.push('Data product name must contain letters or numbers.');\nconst needsApproval = ['Confidential', 'Restricted'].includes(classification);\nconst approvalStatus = needsApproval ? 'PENDING_APPROVAL' : 'AUTO_APPROVED';\nconst productId = uuid();\nconst requestId = uuid();\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst agent = { decision: ag.decision, duplicateOf: ag.duplicateOfProductName || null, sameTeam: !!ag.sameTeam, confidence: ag.confidence, reasoning: ag.reasoning, suggestedClassification: ag.classification, classificationChanged: !!ag.classificationChanged, suggestedDomain: ag.domain, nameEntered: pick('displayName', 'Data product name'), nameUsed: displayName };\nconst rec = { approvalStatus, productId, teamId: team.TEAM_ID, productName, displayName, description: pick('description', 'Description'), purpose: pick('purpose', 'Business purpose'), owner, classification, domain, sources: pick('sources', 'Source systems (inputs)'), outputs: pick('outputs', 'Output ports'), sla: pick('sla', 'Refresh frequency / SLA'), consumers: pick('consumers', 'Consumers (optional)') };\nconst sqlProduct = 'INSERT INTO ' + T + \"DATA_PRODUCT (PRODUCT_ID, TEAM_ID, PRODUCT_NAME, SHORT_NAME, DISPLAY_NAME, DESCRIPTION, BUSINESS_PURPOSE, PRODUCT_OWNER, CLASSIFICATION, DOMAIN, SOURCE_SYSTEMS, OUTPUT_PORTS, REFRESH_SLA, CONSUMERS, STATUS, APPROVAL_STATUS, SOURCE) SELECT '\" + [rec.productId, rec.teamId, rec.productName, norm, rec.displayName, rec.description, rec.purpose, rec.owner, rec.classification, rec.domain, rec.sources, rec.outputs, rec.sla, rec.consumers].map(esc).join(\"', '\") + \"', '\" + (needsApproval ? 'PENDING_APPROVAL' : 'REGISTERED') + \"', '\" + approvalStatus + \"', 'FORM'\";\nconst sqlRequest = 'INSERT INTO ' + T + \"TEAM_REQUEST (REQUEST_ID, TEAM_ID, REQUEST_TYPE, STATUS, PAYLOAD, SOURCE) SELECT '\" + requestId + \"', '\" + esc(team.TEAM_ID) + \"', 'PRODUCT_NEW', 'COMPLETED', PARSE_JSON('\" + esc(JSON.stringify(Object.assign({}, rec, { agent }))) + \"'), 'FORM'\";\nconst sqlAudit = 'INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(team.TEAM_ID) + \"', '\" + requestId + \"', 'PRODUCT_REGISTERED', '\" + esc(owner) + \"', PARSE_JSON('\" + esc(JSON.stringify({ productId, productName, classification, agent })) + \"'), 'FORM'\";\nconst note = ag.decision === 'DUPLICATE' && !ag.sameTeam ? ' Note: the agent found a similar product in another team (' + ag.duplicateOfProductName + ').' : '';\nreturn [{ json: { productId, needsApproval, approvalStatus, valid: errors.length === 0, errorText: errors.join(' | '), productName, displayName, classification, domain, requestId, note, agentReasoning: ag.reasoning || '', sqlProduct, sqlRequest, sqlAudit } }];",
+        "jsCode": "// Minerva – Team Setup Form › Validate Product\n// Same naming rules as the Register Data Product tool (n8n/lib/naming.js):\n// owning entity, layers, serving purpose and catalog-checked sources are stored\n// on DATA_PRODUCT and SOURCE_REGISTRY; the Product Provisioner builds from them.\n// ---- begin n8n/lib/naming.js ----\n// Minerva naming for Snowflake (DEC-24, DEC-25). See docs/naming-conventions.md.\n//\n// This file is the single source of the naming logic. scripts/build_n8n_code.py\n// pastes it into the Code nodes of \"Minerva Tool – Register Data Product\" and\n// \"Minerva – Product Provisioner\"; n8n/lib/naming.test.js tests it.\n// Keep it dependency-free plain JavaScript.\n\nconst MINERVA_ENVS = { SBX: 'snd', DEV: 'dev', UAT: 'qa', PROD: 'prd' };\nconst SMALLEST_WH_ENVS = ['snd', 'dev'];\nconst LAYERS = ['curated', 'serving', 'internal'];\nconst ENV_WORDS = ['snd', 'sbx', 'sandbox', 'dev', 'qa', 'uat', 'stg', 'staging', 'prd', 'prod', 'production', 'test'];\nconst TAG_SCHEMA = 'MINERVA_AGENTIC.TEAM_SETUP';\nconst IDENT = /^[A-Z][A-Z0-9_]*$/;\n\n// Lowercase token: letters, digits and single underscores.\nfunction tok(v) {\n  return String(v == null ? '' : v).toLowerCase()\n    .replace(/&/g, ' and ')\n    .replace(/[^a-z0-9]+/g, '_')\n    .replace(/^_+|_+$/g, '');\n}\n\nfunction parseList(v) {\n  if (Array.isArray(v)) return v;\n  const s = String(v == null ? '' : v).trim();\n  if (!s) return [];\n  if (s[0] === '[') {\n    try { const a = JSON.parse(s); return Array.isArray(a) ? a : null; } catch (e) { return null; }\n  }\n  return s.split(/[,;\\n]/).map(x => x.trim()).filter(Boolean);\n}\n\n// Controlled list of source platforms (registration pull-downs). `code` is the\n// abbreviation used in object names (LH_<code>_<instance>), so it is short,\n// lowercase and stable. Proposed by the platform team; replace with the Minerva\n// abbreviations.yaml values when they are available. Kind FILE = no system\n// connection (file drop, collaboration site); it is loaded by the ingestion\n// workflow like any other source.\n// [code, display name, category, kind, aliases]\nconst SOURCE_CATALOG = [\n  ['sap', 'SAP ERP (ECC)', 'ERP', 'SYSTEM', ['sap ecc', 'ecc', 'sap r3', 'r3', 'r/3']],\n  ['sap_s4', 'SAP S/4HANA', 'ERP', 'SYSTEM', ['s4', 's/4', 's4hana', 's/4hana', 'sap s4hana', 'sap s/4hana']],\n  ['sap_bw', 'SAP BW / BW/4HANA', 'ERP', 'SYSTEM', ['bw', 'bw4hana', 'sap bw4hana', 'sap bw/4hana']],\n  ['jde', 'Oracle JD Edwards', 'ERP', 'SYSTEM', ['jd edwards', 'jdedwards', 'oracle jde']],\n  ['oracle_ebs', 'Oracle E-Business Suite', 'ERP', 'SYSTEM', ['ebs', 'oracle e business suite']],\n  ['oracle_erp', 'Oracle Fusion Cloud ERP', 'ERP', 'SYSTEM', ['oracle fusion', 'fusion', 'oracle cloud erp']],\n  ['d365', 'Microsoft Dynamics 365', 'ERP', 'SYSTEM', ['dynamics', 'dynamics 365', 'ms dynamics', 'dynamics ax', 'ax', 'd365 fo']],\n  ['infor', 'Infor (M3 / LN)', 'ERP', 'SYSTEM', ['infor m3', 'm3', 'infor ln']],\n  ['netsuite', 'Oracle NetSuite', 'ERP', 'SYSTEM', ['oracle netsuite']],\n  ['sfdc', 'Salesforce', 'CRM / SaaS', 'SYSTEM', ['salesforce', 'sales force', 'salesforce com']],\n  ['servicenow', 'ServiceNow', 'CRM / SaaS', 'SYSTEM', ['service now']],\n  ['workday', 'Workday', 'CRM / SaaS', 'SYSTEM', []],\n  ['sap_sf', 'SAP SuccessFactors', 'CRM / SaaS', 'SYSTEM', ['successfactors', 'success factors']],\n  ['ariba', 'SAP Ariba', 'CRM / SaaS', 'SYSTEM', ['sap ariba']],\n  ['coupa', 'Coupa', 'CRM / SaaS', 'SYSTEM', []],\n  ['blue_yonder', 'Blue Yonder (JDA)', 'CRM / SaaS', 'SYSTEM', ['blueyonder', 'jda']],\n  ['pi', 'AVEVA PI (OSIsoft PI historian)', 'Plant / IoT', 'SYSTEM', ['osisoft', 'osisoft pi', 'osi pi', 'aveva pi', 'pi historian']],\n  ['oracle', 'Oracle Database', 'Database', 'SYSTEM', ['oracle db', 'oracle database']],\n  ['sqlserver', 'Microsoft SQL Server / Azure SQL', 'Database', 'SYSTEM', ['sql server', 'mssql', 'ms sql', 'azure sql']],\n  ['postgres', 'PostgreSQL', 'Database', 'SYSTEM', ['postgresql']],\n  ['mysql', 'MySQL', 'Database', 'SYSTEM', []],\n  ['db2', 'IBM Db2 (incl. AS/400)', 'Database', 'SYSTEM', ['ibm db2', 'as400', 'as 400', 'iseries']],\n  ['teradata', 'Teradata', 'Database', 'SYSTEM', []],\n  ['hana', 'SAP HANA (database)', 'Database', 'SYSTEM', ['sap hana']],\n  ['snowflake', 'Snowflake (share or other account)', 'Database', 'SYSTEM', []],\n  ['databricks', 'Databricks', 'Database', 'SYSTEM', []],\n  ['mongodb', 'MongoDB', 'Database', 'SYSTEM', ['mongo']],\n  ['bigquery', 'Google BigQuery', 'Database', 'SYSTEM', ['big query']],\n  ['redshift', 'Amazon Redshift', 'Database', 'SYSTEM', []],\n  ['api', 'REST / SOAP API', 'API / Stream', 'SYSTEM', ['rest', 'rest api', 'soap', 'web service']],\n  ['kafka', 'Kafka / event stream', 'API / Stream', 'SYSTEM', ['confluent', 'event hub', 'eventhub', 'event stream']],\n  ['edi', 'EDI (X12 / EDIFACT)', 'API / Stream', 'SYSTEM', ['x12', 'edifact']],\n  ['csv', 'CSV file', 'File', 'FILE', ['csv file']],\n  ['flatfile', 'Flat file (delimited / fixed-width text)', 'File', 'FILE', ['flat file', 'txt', 'text file', 'fixed width', 'delimited']],\n  ['excel', 'Excel workbook', 'File', 'FILE', ['xlsx', 'xls', 'spreadsheet']],\n  ['json', 'JSON file', 'File', 'FILE', ['json file']],\n  ['xml', 'XML file', 'File', 'FILE', ['xml file']],\n  ['parquet', 'Parquet file', 'File', 'FILE', ['parquet file']],\n  ['sharepoint', 'SharePoint', 'File', 'FILE', ['sharepoint online', 'spo', 'share point']],\n  ['onedrive', 'OneDrive', 'File', 'FILE', ['one drive']],\n  ['sftp', 'SFTP / FTP drop', 'File', 'FILE', ['ftp', 'ftps']],\n  ['s3', 'Amazon S3', 'File', 'FILE', ['aws s3', 'amazon s3']],\n  ['adls', 'Azure Data Lake / Blob Storage', 'File', 'FILE', ['azure blob', 'blob', 'blob storage', 'azure data lake']],\n];\nconst CATALOG_INDEX = (() => {\n  const m = {};\n  for (const [code, name, , , aliases] of SOURCE_CATALOG) {\n    for (const k of [code, name].concat(aliases)) m[tok(k)] = code;\n  }\n  return m;\n})();\nconst catalogEntry = code => SOURCE_CATALOG.find(c => c[0] === code) || null;\n\n// Map what the user picked or typed to a catalog code. \"other:<name>\" (or\n// other=true) keeps a non-catalog system as a proposal for the data steward.\nfunction matchSource(system) {\n  const raw = String(system == null ? '' : system).trim();\n  const m = raw.match(/^other\\s*[:\\-]\\s*(.+)$/i);\n  if (m) return { code: tok(m[1]), catalog: false };\n  const t = tok(raw);\n  if (CATALOG_INDEX[t]) return { code: CATALOG_INDEX[t], catalog: true };\n  return { code: t, catalog: false, unknown: true };\n}\n\nfunction suggestSources(system, max) {\n  const t = tok(system);\n  if (!t) return [];\n  const words = t.split('_');\n  const scored = SOURCE_CATALOG.map(c => {\n    const keys = [c[0], tok(c[1])].concat(c[4].map(tok));\n    let score = 0;\n    for (const k of keys) {\n      if (k.includes(t) || t.includes(k)) score = Math.max(score, 3);\n      for (const w of words) if (w.length > 1 && k.split('_').includes(w)) score = Math.max(score, 2);\n    }\n    return { c, score };\n  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);\n  return scored.slice(0, max || 3).map(x => x.c[0] + ' (' + x.c[1] + ')');\n}\n\nconst truthy = v => v === true || /^(true|yes|y|1)$/i.test(String(v == null ? '' : v).trim());\nconst UNKNOWN = /^(not sure|unsure|unknown|tbd|n\\/?a|none( yet)?|don'?t know)\\b/i;\n\n// One source: {system, instance?, cdp?, kind?} or a string \"SAP/TC2\", \"SAP:TC2\".\nfunction parseSource(x) {\n  if (x == null) return null;\n  if (typeof x === 'string') {\n    const s = x.trim();\n    if (!s || UNKNOWN.test(s)) return null;\n    const parts = s.split(/[\\/|]/);\n    return fromCatalog(parts[0], parts.slice(1).join(' '), false, s);\n  }\n  const rawSys = x.system || x.sourceSystem || x.name;\n  if (!tok(rawSys) || UNKNOWN.test(String(rawSys || ''))) return null;\n  const sys = truthy(x.other) && !/^other\\s*[:\\-]/i.test(String(rawSys)) ? 'other: ' + rawSys : rawSys;\n  const label = [rawSys, x.instance || x.sourceInstance].filter(Boolean).join(' ').trim();\n  return fromCatalog(sys, x.instance || x.sourceInstance || '', truthy(x.cdp), label);\n}\n\nfunction fromCatalog(sys, inst, cdp, label) {\n  const m = matchSource(sys);\n  const e = m.catalog ? catalogEntry(m.code) : null;\n  return {\n    system: m.code, instance: tok(inst), cdp: !!cdp,\n    kind: e && e[3] === 'FILE' ? 'MANUAL' : 'SYSTEM',\n    label: String(label || '').trim() || m.code,\n    catalog: m.catalog, unknown: !!m.unknown, category: e ? e[2] : 'Other',\n    displayName: e ? e[1] : String(sys).replace(/^other\\s*[:\\-]\\s*/i, '').trim(),\n  };\n}\n\n// Validate and normalize what registration collects. Pure; no I/O.\n// ctx: { teamName, areaCode, displayName, owningEntity, dataLayers, servingPurpose, sources, existingBases, keepName, sourcesTrusted }\n// sourcesTrusted: sources come from SOURCE_REGISTRY (already checked at registration).\nfunction normalizeRegistration(ctx) {\n  const errors = [], warnings = [];\n  const team = tok(ctx.teamName);\n  const area = tok(ctx.areaCode);\n\n  // Owning entity: the team (default) or its enterprise/function. Other values\n  // need the Minerva subgroup list (REF_SUBGROUP_ABBR), which is not loaded yet.\n  const oe = tok(ctx.owningEntity) || team;\n  let owningEntityLevel = null;\n  if (oe === team) owningEntityLevel = 'SUBGROUP';\n  else if (area && oe === area) owningEntityLevel = 'FUNCTION';\n  else errors.push('Owning entity \"' + oe + '\" must be the team (' + team + ')' + (area ? ' or its enterprise/function (' + area + ')' : '') + '.');\n\n  // Product name token: drop leading words that repeat the owning entity or team.\n  let words = tok(ctx.displayName).split('_').filter(Boolean);\n  const strip = new Set(oe.split('_').concat(team.split('_')));\n  const removed = [];\n  // keepName: the Provisioner re-derives names from a stored SHORT_NAME and must not strip again.\n  while (!ctx.keepName && words.length > 1 && strip.has(words[0])) removed.push(words.shift());\n  if (removed.length) warnings.push('Dropped \"' + removed.join('_') + '\" from the product name; the owning entity already says it.');\n  const product = words.join('_');\n  if (!product) errors.push('Data product name is required.');\n  else if (!/^[a-z]/.test(product)) errors.push('Product name must start with a letter: ' + product);\n  const envHits = words.filter(w => ENV_WORDS.includes(w));\n  if (envHits.length) errors.push('Product name must not contain an environment word (' + envHits.join(', ') + ').');\n\n  // Layers.\n  const rawLayers = parseList(ctx.dataLayers);\n  let dataLayers = ['curated'];\n  if (rawLayers === null) errors.push('dataLayers is not a valid list.');\n  else if (rawLayers.length) {\n    const asked = rawLayers.map(tok).filter(Boolean);\n    const bad = asked.filter(l => !LAYERS.includes(l));\n    if (bad.length) errors.push('Unknown data layer(s): ' + bad.join(', ') + '. Use curated, serving or internal.');\n    dataLayers = LAYERS.filter(l => asked.includes(l));\n    if (!dataLayers.length) dataLayers = ['curated'];\n  }\n  let servingPurpose = tok(ctx.servingPurpose);\n  if (dataLayers.includes('serving')) {\n    if (!servingPurpose) errors.push('A serving layer needs a purpose (e.g. reporting).');\n    else if (servingPurpose.split('_').some(w => ENV_WORDS.includes(w))) errors.push('Serving purpose must not contain an environment word.');\n  } else if (servingPurpose) {\n    warnings.push('Serving purpose ignored: there is no serving layer.');\n    servingPurpose = '';\n  }\n\n  // Sources.\n  const rawSources = parseList(ctx.sources);\n  const sources = [];\n  if (rawSources === null) errors.push('sources is not a valid list.');\n  else {\n    const seen = new Set();\n    for (const x of rawSources) {\n      const s = parseSource(x);\n      if (!s) continue;\n      if (!/^[a-z]/.test(s.system)) { errors.push('Source system must start with a letter: ' + s.system); continue; }\n      if (s.unknown && !ctx.sourcesTrusted) {\n        const sug = suggestSources(s.system);\n        errors.push('Source system \"' + s.label + '\" is not in the Minerva source list. ' + (sug.length ? 'Did you mean ' + sug.join(', ') + '? ' : '') + 'Pick one from the list, or enter it as \"other: <name>\" so a data steward can add it.');\n        continue;\n      }\n      if (!s.catalog) warnings.push('Source \"' + s.displayName + '\" is not in the Minerva source list; it is recorded as a proposal for the data steward.');\n      const key = s.system + '/' + s.instance;\n      if (seen.has(key)) continue;\n      seen.add(key);\n      sources.push(s);\n    }\n  }\n\n  const dbBase = oe + '_' + product;\n  const existing = (ctx.existingBases || []).map(tok);\n  if (product && existing.includes(dbBase)) errors.push('A data product named ' + dbBase + ' already exists.');\n\n  return {\n    errors, warnings, team, owningEntity: oe, owningEntityLevel, product,\n    dataLayers, servingPurpose, sources, sourcesUnknown: sources.length === 0, dbBase,\n  };\n}\n\nconst up = parts => parts.filter(Boolean).join('_').toUpperCase();\n\n// Team-level names for one environment: the warehouse and the persona roles\n// are per team; databases are per product (resolveNames).\nfunction resolveTeamNames(team, stage, tSize) {\n  const env = MINERVA_ENVS[stage];\n  if (!env) throw new Error('Unknown environment stage: ' + stage);\n  const t = tok(team);\n  return {\n    team: t, stage, env,\n    warehouse: {\n      name: up([t, env, 'wh']),\n      size: SMALLEST_WH_ENVS.includes(env) ? 'XSMALL' : (String(tSize || '').toUpperCase() || 'XSMALL'),\n    },\n    roles: {\n      procDataEngineer: up([t, env, 'procdataengineer']),\n      procIngestionEngineer: up([t, env, 'procingestionengineer']),\n      dataEngineer: up([t, env, 'dataengineer']),\n      dataConsumer: up([t, env, 'dataconsumer']),\n    },\n  };\n}\n\n// Every object name for every environment. Roles and warehouses are per team;\n// the database is per product. Pure; no I/O.\n// n: { team, owningEntity, product, dataLayers, servingPurpose, sources, subgroup?, tSize? }\nfunction resolveNames(n) {\n  const schemas = [];\n  for (const s of n.sources || []) {\n    const label = [s.system, s.instance].filter(Boolean).join('_');\n    schemas.push({ name: up(['lh', s.cdp ? 'cdp' : '', s.system, s.instance]), group: 'LH', layer: 'raw', source: label, cdp: !!s.cdp, system: s.system, instance: s.instance || '' });\n    schemas.push({ name: up(['lh', s.system, s.instance, 'raw_serving']), group: 'LH', layer: 'raw_serving', source: label, cdp: !!s.cdp, system: s.system, instance: s.instance || '' });\n  }\n  for (const l of LAYERS.filter(x => (n.dataLayers || ['curated']).includes(x))) {\n    schemas.push({ name: up(['cmp', l, l === 'serving' ? n.servingPurpose : '']), group: 'CMP', layer: l });\n  }\n  const environments = {};\n  for (const stage of Object.keys(MINERVA_ENVS)) {\n    const t = resolveTeamNames(n.team, stage, n.tSize);\n    environments[stage] = {\n      env: t.env,\n      database: up([n.owningEntity, n.product, t.env]),\n      warehouse: t.warehouse,\n      roles: t.roles,\n      schemas: schemas.map(s => Object.assign({}, s)),\n    };\n  }\n  return {\n    version: 1, convention: 'DEC-24/DEC-25',\n    team: n.team, owningEntity: n.owningEntity, product: n.product, subgroup: n.subgroup || '',\n    dataLayers: n.dataLayers, servingPurpose: n.servingPurpose || '',\n    environments,\n  };\n}\n\n// DDL for the empty sandbox (SND) structure. Returns [{kind, sql}]; kind 'tag'\n// statements are best-effort (object tagging needs Enterprise edition).\nfunction buildEnvDdl(names, stage, meta) {\n  const e = names.environments[stage];\n  const esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\n  const id = v => { if (!IDENT.test(v)) throw new Error('Unsafe identifier: ' + v); return v; };\n  const DB = id(e.database), WH = id(e.warehouse.name);\n  const PDE = id(e.roles.procDataEngineer), PIN = id(e.roles.procIngestionEngineer);\n  const size = id(e.warehouse.size);\n  const what = 'Minerva ' + e.env + ' data product ' + (meta.displayName || names.product) + ' (' + (meta.classification || 'unclassified') + ')';\n  const DE = id(e.roles.dataEngineer), DC = id(e.roles.dataConsumer);\n  const out = buildTeamDdl({ team: names.team, env: e.env, warehouse: e.warehouse, roles: e.roles });\n  const add = (kind, sql) => out.push({ kind, sql });\n  const T = TAG_SCHEMA + '.';\n  add('database', 'CREATE DATABASE IF NOT EXISTS ' + DB + \" COMMENT = '\" + esc(what) + \"'\");\n  add('database', 'DROP SCHEMA IF EXISTS ' + DB + '.PUBLIC');\n  add('database', 'GRANT OWNERSHIP ON DATABASE ' + DB + ' TO ROLE ' + PDE + ' COPY CURRENT GRANTS');\n  add('database', 'GRANT USAGE ON DATABASE ' + DB + ' TO ROLE ' + PIN);\n  if (e.env !== 'snd') add('database', 'GRANT USAGE ON DATABASE ' + DB + ' TO ROLE ' + DC);\n  for (const s of e.schemas) {\n    const S = DB + '.' + id(s.name);\n    const note = s.group === 'LH' ? 'Lakehouse ' + s.layer + ' for source ' + s.source + '; loaded only by the ingestion workflow' : 'Compute ' + s.layer + ' layer';\n    add('schema', 'CREATE SCHEMA IF NOT EXISTS ' + S + \" WITH MANAGED ACCESS COMMENT = '\" + esc(note) + \"'\");\n    if (s.group === 'LH') {\n      add('schema', 'GRANT OWNERSHIP ON SCHEMA ' + S + ' TO ROLE ' + PIN + ' COPY CURRENT GRANTS');\n      add('schema', 'GRANT USAGE ON SCHEMA ' + S + ' TO ROLE ' + PDE);\n      add('schema', 'GRANT SELECT ON FUTURE TABLES IN SCHEMA ' + S + ' TO ROLE ' + PDE);\n      add('schema', 'GRANT SELECT ON FUTURE VIEWS IN SCHEMA ' + S + ' TO ROLE ' + PDE);\n    } else {\n      add('schema', 'GRANT OWNERSHIP ON SCHEMA ' + S + ' TO ROLE ' + PDE + ' COPY CURRENT GRANTS');\n      // Human personas: none in SND (registration-only, OC-08). Read CMP_ schemas\n      // in DEV/QA/PRD; engineers write tables/views only in DEV. Never CREATE SCHEMA.\n      if (e.env === 'snd') continue;\n      add('grant', 'GRANT USAGE ON SCHEMA ' + S + ' TO ROLE ' + DC);\n      add('grant', 'GRANT SELECT ON FUTURE TABLES IN SCHEMA ' + S + ' TO ROLE ' + DC);\n      add('grant', 'GRANT SELECT ON FUTURE VIEWS IN SCHEMA ' + S + ' TO ROLE ' + DC);\n      if (e.env === 'dev') add('grant', 'GRANT CREATE TABLE, CREATE VIEW ON SCHEMA ' + S + ' TO ROLE ' + DE);\n    }\n  }\n  // Tags (best effort).\n  const tagSet = pairs => pairs.filter(p => p[1] !== '' && p[1] != null).map(p => T + p[0] + \" = '\" + esc(p[1]) + \"'\").join(', ');\n  add('tag', 'ALTER DATABASE ' + DB + ' SET TAG ' + tagSet([['OWNING_ENTITY', names.owningEntity], ['PRODUCT_NAME', names.product], ['ENV', e.env], ['SUBGROUP', names.subgroup]]));\n  add('tag', 'ALTER WAREHOUSE ' + WH + ' SET TAG ' + tagSet([['OWNING_ENTITY', names.team], ['ENV', e.env]]));\n  for (const s of e.schemas) {\n    const pairs = [['DATA_LAYER', s.layer]];\n    if (s.group === 'LH') pairs.push(['SRC_SYS_NAME', s.system], ['SRC_SYS_INSTANCE', s.instance], ['CDP', s.cdp ? 'true' : 'false']);\n    add('tag', 'ALTER SCHEMA ' + DB + '.' + s.name + ' SET TAG ' + tagSet(pairs));\n  }\n  return out;\n}\n\n// Team-level objects for one environment: Proc roles (service identities only),\n// persona roles and the warehouse. t: resolveTeamNames() output (or an\n// environment from resolveNames plus team). Returns [{kind, sql}].\nfunction buildTeamDdl(t) {\n  const esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\n  const id = v => { if (!IDENT.test(v)) throw new Error('Unsafe identifier: ' + v); return v; };\n  const WH = id(t.warehouse.name), size = id(t.warehouse.size);\n  const PDE = id(t.roles.procDataEngineer), PIN = id(t.roles.procIngestionEngineer);\n  const DE = id(t.roles.dataEngineer), DC = id(t.roles.dataConsumer);\n  const out = [];\n  const add = (kind, sql) => out.push({ kind, sql });\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + PDE + \" COMMENT = 'Proc role: owns \" + esc(t.team) + ' ' + t.env + \" product databases and CMP_ schemas; service identities only'\");\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + PIN + \" COMMENT = 'Proc role: owns \" + esc(t.team) + ' ' + t.env + \" LH_ (lakehouse) schemas; ingestion workflow only'\");\n  for (const r of [PDE, PIN]) {\n    add('role', 'GRANT ROLE ' + r + ' TO ROLE N8N_AGENT_ROLE');\n    add('role', 'GRANT ROLE ' + r + ' TO ROLE SYSADMIN');\n  }\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + DC + \" COMMENT = 'Persona role: \" + esc(t.team) + ' ' + t.env + \" data consumers (read CMP_ schemas)'\");\n  add('role', 'CREATE ROLE IF NOT EXISTS ' + DE + \" COMMENT = 'Persona role: \" + esc(t.team) + ' ' + t.env + \" data engineers\" + (t.env === 'dev' ? ' (write CMP_ tables and views)' : ' (read only)') + \"'\");\n  add('role', 'GRANT ROLE ' + DC + ' TO ROLE ' + DE);\n  add('role', 'GRANT ROLE ' + DE + ' TO ROLE SYSADMIN');\n  add('warehouse', 'CREATE WAREHOUSE IF NOT EXISTS ' + WH + \" WITH WAREHOUSE_SIZE = '\" + size + \"' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE COMMENT = 'Minerva \" + t.env + ' warehouse for ' + esc(t.team) + \"'\");\n  if (SMALLEST_WH_ENVS.includes(t.env)) add('warehouse', 'ALTER WAREHOUSE ' + WH + \" SET WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60\");\n  add('warehouse', 'GRANT USAGE ON WAREHOUSE ' + WH + ' TO ROLE ' + PIN);\n  add('warehouse', 'GRANT USAGE ON WAREHOUSE ' + WH + ' TO ROLE ' + DC);\n  add('warehouse', 'GRANT OWNERSHIP ON WAREHOUSE ' + WH + ' TO ROLE ' + PDE + ' COPY CURRENT GRANTS');\n  return out;\n}\n\n// Persona grants for team members. map: REF_ROLE_ACCESS rows [{member, tier}]\n// (tier DATAENGINEER or DATACONSUMER; legacy ENGINEER/READER/OWNER accepted).\n// Default: only DATA_ENGINEER is an engineer (D-6: architects are technical\n// analysts). Engineers become consumers in PRD. Humans never get a Proc role and\n// never own anything. members: [{email, role}]. Returns [{kind, sql, email, role, level}].\nfunction buildMemberGrants(t, members, map) {\n  const tierOf = {};\n  for (const r of map || []) if (r && r.member) tierOf[r.member] = /ENGINEER/.test(String(r.tier)) ? 'DATAENGINEER' : 'DATACONSUMER';\n  const out = [];\n  const best = new Map();\n  for (const m of members || []) {\n    if (!m || !m.email) continue;\n    const tier = tierOf[m.role] || (m.role === 'DATA_ENGINEER' ? 'DATAENGINEER' : 'DATACONSUMER');\n    const level = tier === 'DATAENGINEER' && t.env !== 'prd' ? 'DATAENGINEER' : 'DATACONSUMER';\n    const email = String(m.email).toLowerCase();\n    const prev = best.get(email);\n    if (!prev || (prev === 'DATACONSUMER' && level === 'DATAENGINEER')) best.set(email, level);\n  }\n  for (const [email, level] of best) {\n    const role = level === 'DATAENGINEER' ? t.roles.dataEngineer : t.roles.dataConsumer;\n    if (/_PROC/.test(role)) throw new Error('Refusing to grant a Proc role to a person');\n    const user = email.toUpperCase().replace(/\"/g, '\"\"');\n    out.push({ kind: 'member', sql: 'GRANT ROLE ' + role + ' TO USER \"' + user + '\"', email, user, role, level });\n  }\n  return out;\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { MINERVA_ENVS, SOURCE_CATALOG, tok, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };\n}\n// ---- end n8n/lib/naming.js ----\n\nconst team = $('Load Team').first().json;\nconst s = $('Product Details').first().json;\nconst ag = $input.first().json.output || {};\nconst all = $('Get All Products').all().map(i => i.json);\nconst pick = (k, l) => { const v = s[k] ?? s[l]; return Array.isArray(v) ? v : String(v ?? '').trim(); };\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });\nconst re = /^[a-z]+(-[a-z]+)*_[a-z]+(-[a-z]+)*@cargill[.]com$/;\nconst testEmails = ['jdsmithwes@protonmail.com'];\nconst errors = [];\nconst displayName = String(ag.canonicalName || pick('displayName', 'Data product name')).trim();\nconst owner = String(pick('owner', 'Product owner')).toLowerCase();\nif (!re.test(owner) && !testEmails.includes(owner)) errors.push('Product owner ' + owner + ' is not in firstname_lastname@cargill.com format.');\nconst allowed = ['Public', 'Internal', 'Confidential', 'Restricted'];\nlet classification = pick('classification', 'Data classification');\nif (!allowed.includes(classification) || ag.classificationChanged) classification = allowed.includes(ag.classification) ? ag.classification : 'Internal';\nconst domain = pick('domain', 'Domain / subject area') || ag.domain || '';\nif (ag.decision === 'DUPLICATE' && ag.sameTeam) errors.push('Your team already has this data product: ' + ag.duplicateOfProductName + '. ' + (ag.reasoning || ''));\n\n// Sources: pull-down rows (label \"<Category>: <Display name>\") plus free lines.\nconst cats = Array.from(new Set(SOURCE_CATALOG.map(c => c[2])));\nconst stripCat = v => { const m = String(v).match(/^([^:]+):\\s*(.+)$/); return m && cats.includes(m[1].trim()) ? m[2] : String(v); };\nconst sources = [];\nfor (const n of [1, 2, 3]) {\n  const v = String(s['source' + n] || '').trim();\n  if (!v || /^none/i.test(v)) continue;\n  sources.push({ system: stripCat(v), instance: String(s['instance' + n] || '').trim(), cdp: s['cdp' + n] === 'Yes' });\n}\nfor (const line of String(s.otherSources || '').split(/\\r?\\n/).map(x => x.trim()).filter(Boolean)) sources.push(line);\nconst oe = String(pick('owningEntity', 'Owning entity')).replace(/^[^:]+:\\s*/, '');\nconst layers = pick('dataLayers', 'Data layers');\nconst norm = normalizeRegistration({\n  teamName: team.TEAM_NAME, areaCode: team.AREA_CODE, displayName,\n  owningEntity: oe, dataLayers: Array.isArray(layers) ? layers : parseList(layers), servingPurpose: pick('servingPurpose', 'Serving purpose (only with a serving layer)'), sources,\n  existingBases: all.map(p => tok(p.TEAM_NAME) + '_' + tok(String(p.PRODUCT_NAME).split('__')[1] || '')),\n});\nerrors.push(...norm.errors);\nconst short = norm.product.toUpperCase();\nconst productName = team.TEAM_NAME + '__' + short;\nif (!norm.product) errors.push('Data product name must contain letters or numbers.');\nelse if (all.some(p => p.PRODUCT_NAME === productName) && !errors.some(e => /already exists/.test(e))) errors.push('A data product named ' + productName + ' already exists.');\nconst needsApproval = ['Confidential', 'Restricted'].includes(classification);\nconst approvalStatus = needsApproval ? 'PENDING_APPROVAL' : 'AUTO_APPROVED';\nconst productId = uuid();\nconst requestId = uuid();\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst names = norm.errors.length ? null : resolveNames({ team: norm.team, owningEntity: norm.owningEntity, product: norm.product, dataLayers: norm.dataLayers, servingPurpose: norm.servingPurpose, sources: norm.sources });\nconst plannedDatabase = names ? names.environments.SBX.database : '';\nconst agent = { decision: ag.decision, duplicateOf: ag.duplicateOfProductName || null, sameTeam: !!ag.sameTeam, confidence: ag.confidence, reasoning: ag.reasoning, suggestedClassification: ag.classification, classificationChanged: !!ag.classificationChanged, suggestedDomain: ag.domain, nameEntered: pick('displayName', 'Data product name'), nameUsed: displayName };\nconst sourceText = norm.sources.map(x => x.displayName + (x.instance ? ' / ' + x.instance : '') + (x.cdp ? ' (CDP)' : '')).join('\\n');\nconst rec = { approvalStatus, productId, teamId: team.TEAM_ID, productName, displayName, description: pick('description', 'Description'), purpose: pick('purpose', 'Business purpose'), owner, classification, domain, sources: sourceText, outputs: pick('outputs', 'Output ports'), sla: pick('sla', 'Refresh frequency / SLA'), consumers: pick('consumers', 'Consumers (optional)') };\nconst stmts = [];\nstmts.push('INSERT INTO ' + T + \"DATA_PRODUCT (PRODUCT_ID, TEAM_ID, PRODUCT_NAME, SHORT_NAME, DISPLAY_NAME, DESCRIPTION, BUSINESS_PURPOSE, PRODUCT_OWNER, CLASSIFICATION, DOMAIN, SOURCE_SYSTEMS, OUTPUT_PORTS, REFRESH_SLA, CONSUMERS, STATUS, APPROVAL_STATUS, SOURCE, OWNING_ENTITY, OWNING_ENTITY_LEVEL, DATA_LAYERS, SERVING_PURPOSE, SOURCES_UNKNOWN) SELECT '\"\n  + [rec.productId, rec.teamId, rec.productName, short, rec.displayName, rec.description, rec.purpose, rec.owner, rec.classification, rec.domain, rec.sources, rec.outputs, rec.sla, rec.consumers].map(esc).join(\"', '\")\n  + \"', '\" + (needsApproval ? 'PENDING_APPROVAL' : 'REGISTERED') + \"', '\" + approvalStatus + \"', 'FORM', '\" + esc(norm.owningEntity) + \"', '\" + esc(norm.owningEntityLevel) + \"', PARSE_JSON('\" + esc(JSON.stringify(norm.dataLayers)) + \"')::ARRAY, \"\n  + (norm.servingPurpose ? \"'\" + esc(norm.servingPurpose) + \"'\" : 'NULL') + ', ' + (norm.sourcesUnknown ? 'TRUE' : 'FALSE'));\nfor (const x of norm.sources) {\n  stmts.push('MERGE INTO ' + T + \"SOURCE_REGISTRY r USING (SELECT '\" + esc(x.system) + \"' AS N, '\" + esc(x.instance) + \"' AS I) s ON r.SRC_SYS_NAME = s.N AND r.SRC_SYS_INSTANCE = s.I\"\n    + \" WHEN NOT MATCHED THEN INSERT (SRC_SYS_NAME, SRC_SYS_INSTANCE, IS_CDP, SOURCE_KIND, DISPLAY_NAME, STATUS, PROPOSED_BY, PROPOSED_FOR_PRODUCT) VALUES (s.N, s.I, \"\n    + (x.cdp ? 'TRUE' : 'FALSE') + \", '\" + x.kind + \"', '\" + esc(x.displayName + (x.instance ? ' ' + x.instance : '')) + \"', 'PROPOSED', '\" + esc(owner) + \"', '\" + productId + \"')\");\n}\nif (norm.sources.length) {\n  const match = norm.sources.map(x => \"(SRC_SYS_NAME = '\" + esc(x.system) + \"' AND SRC_SYS_INSTANCE = '\" + esc(x.instance) + \"')\").join(' OR ');\n  stmts.push('UPDATE ' + T + 'DATA_PRODUCT SET SOURCE_IDS = (SELECT ARRAY_AGG(SOURCE_ID) FROM ' + T + 'SOURCE_REGISTRY WHERE ' + match + \") WHERE PRODUCT_ID = '\" + productId + \"'\");\n}\nconst payload = Object.assign({}, rec, { agent, owningEntity: norm.owningEntity, dataLayers: norm.dataLayers, servingPurpose: norm.servingPurpose, sourceList: norm.sources.map(x => ({ system: x.system, instance: x.instance, cdp: x.cdp, catalog: x.catalog })), plannedDatabase, warnings: norm.warnings });\nconst sqlRequest = 'INSERT INTO ' + T + \"TEAM_REQUEST (REQUEST_ID, TEAM_ID, REQUEST_TYPE, STATUS, PAYLOAD, SOURCE) SELECT '\" + requestId + \"', '\" + esc(team.TEAM_ID) + \"', 'PRODUCT_NEW', 'COMPLETED', PARSE_JSON('\" + esc(JSON.stringify(payload)) + \"'), 'FORM'\";\nconst sqlAudit = 'INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(team.TEAM_ID) + \"', '\" + requestId + \"', 'PRODUCT_REGISTERED', '\" + esc(owner) + \"', PARSE_JSON('\" + esc(JSON.stringify({ productId, productName, classification, agent, plannedDatabase })) + \"'), 'FORM'\";\nconst note = (ag.decision === 'DUPLICATE' && !ag.sameTeam ? ' Note: the agent found a similar product in another team (' + ag.duplicateOfProductName + ').' : '') + (norm.warnings.length ? ' ' + norm.warnings.join(' ') : '');\n// Insert DATA_PRODUCT runs one statement per item through \"Product Statements\".\nreturn [{ json: { productId, needsApproval, approvalStatus, valid: errors.length === 0, errorText: errors.join(' | '), productName, displayName, classification, domain, requestId, note, plannedDatabase, agentReasoning: ag.reasoning || '', statements: stmts, sqlRequest, sqlAudit } }];\n",
         "language": "javaScript",
         "mode": "runOnceForAllItems"
       }
@@ -1222,27 +1222,28 @@
       "name": "Insert DATA_PRODUCT",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         4000,
         -1000
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "{{ $('Validate Product').first().json.sqlProduct }}"
+        "query": "{{ $json.sql }}"
       },
       "credentials": {
         "snowflake": {
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "b9289573-3260-4e04-b1cc-3ac6918b5037",
       "name": "Insert Product Request",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         4220,
         -1000
@@ -1256,14 +1257,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "d646791c-8b6d-4ade-b6c3-be9f2c286562",
       "name": "Insert Product Audit",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         4440,
         -1000
@@ -1277,12 +1278,12 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "ac35af72-863c-404e-9eca-49c39cb48296",
       "name": "Product Saved",
+      "webhookId": "e8d7de71-6972-4372-9519-52cecbb526ca",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -1290,16 +1291,16 @@
         -1000
       ],
       "parameters": {
-        "completionMessage": "={{ $('Validate Product').first().json.displayName }} is registered as {{ $('Validate Product').first().json.productName }} (classification: {{ $('Validate Product').first().json.classification }}, domain: {{ $('Validate Product').first().json.domain || 'n/a' }}). {{ $('Provision Product').first().json.ok ? 'Snowflake schema ' + $('Provision Product').first().json.schema + ' is ready for your team, and the product folder is being published to the area repo.' : 'Schema provisioning reported errors: ' + $('Provision Product').first().json.errors }} Agent: {{ $('Validate Product').first().json.agentReasoning }}{{ $('Validate Product').first().json.note }} Request ID: {{ $('Validate Product').first().json.requestId }}",
+        "completionMessage": "={{ $('Validate Product').first().json.displayName }} is registered as {{ $('Validate Product').first().json.productName }} (classification: {{ $('Validate Product').first().json.classification }}, domain: {{ $('Validate Product').first().json.domain || 'n/a' }}). {{ $('Provision Product').first().json.ok ? 'Sandbox database ' + $('Provision Product').first().json.database + ' is ready (empty containers: ' + [].concat($('Provision Product').first().json.schemas || []).join(', ') + '), and the product folder is being published to the area repo.' : 'Schema provisioning reported errors: ' + $('Provision Product').first().json.errors }} Agent: {{ $('Validate Product').first().json.agentReasoning }}{{ $('Validate Product').first().json.note }} Request ID: {{ $('Validate Product').first().json.requestId }}",
         "completionTitle": "Data product registered",
         "operation": "completion",
         "respondWith": "text"
-      },
-      "webhookId": "e8d7de71-6972-4372-9519-52cecbb526ca"
+      }
     },
     {
       "id": "5ce85a56-ba36-4f62-9450-a9ab8fc520fb",
       "name": "Product Error",
+      "webhookId": "1d6e789f-2088-4189-9713-b704e0040bb2",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.6,
       "position": [
@@ -1311,8 +1312,7 @@
         "completionTitle": "Data product not registered",
         "operation": "completion",
         "respondWith": "text"
-      },
-      "webhookId": "1d6e789f-2088-4189-9713-b704e0040bb2"
+      }
     },
     {
       "id": "37e3b214-9870-491c-8ca2-bd301cf47f8e",
@@ -1347,6 +1347,7 @@
     {
       "id": "08a22c0e-bb52-4808-b855-863f9eb87733",
       "name": "Product Pending",
+      "webhookId": "a6a5e2d8-dcf0-4b39-8996-dad92a7b43f2",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.3,
       "position": [
@@ -1358,8 +1359,7 @@
         "completionTitle": "Waiting for Data Owner approval",
         "operation": "completion",
         "respondWith": "text"
-      },
-      "webhookId": "a6a5e2d8-dcf0-4b39-8996-dad92a7b43f2"
+      }
     },
     {
       "id": "559a776a-f52b-4af7-8d38-35db0b252dde",
@@ -1427,6 +1427,7 @@
       "name": "Publish Product",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
       "position": [
         3740,
         1000
@@ -1481,8 +1482,22 @@
             "teamId": "={{ $('Load Team').first().json.TEAM_ID }}"
           }
         }
-      },
-      "onError": "continueRegularOutput"
+      }
+    },
+    {
+      "id": "a5b307fa-16a4-4520-9924-42c51553a5db",
+      "name": "Product Statements",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3890,
+        -1060
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// One Snowflake statement per item: DATA_PRODUCT, SOURCE_REGISTRY merges, SOURCE_IDS link.\nreturn $('Validate Product').first().json.statements.map((sql, i) => ({ json: { step: i + 1, sql } }));"
+      }
     }
   ],
   "connections": {
@@ -2071,7 +2086,7 @@
       "main": [
         [
           {
-            "node": "Insert DATA_PRODUCT",
+            "node": "Product Statements",
             "type": "main",
             "index": 0
           }
@@ -2152,6 +2167,17 @@
         [
           {
             "node": "Product Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Statements": {
+      "main": [
+        [
+          {
+            "node": "Insert DATA_PRODUCT",
             "type": "main",
             "index": 0
           }

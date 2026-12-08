@@ -3,9 +3,9 @@
   "name": "Minerva – Access Provisioner",
   "description": "Provisions Snowflake access for Minerva teams from TEAM_MEMBER and REF_ROLE_ACCESS.",
   "active": true,
-  "activeVersionId": "931b5ce6-aee9-4dd0-94e4-c915083844ff",
+  "activeVersionId": "1d23be13-1f46-46b8-9aeb-e4e52ba91d7a",
   "isArchived": false,
-  "versionCounter": 4,
+  "versionCounter": 6,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -78,6 +78,7 @@
       "name": "Execute Plan",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
       "position": [
         896,
         96
@@ -91,8 +92,7 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "onError": "continueRegularOutput"
+      }
     },
     {
       "id": "449dba70-2256-4312-ae47-8e33e7ff512d",
@@ -145,6 +145,7 @@
       "name": "List Teams",
       "type": "n8n-nodes-base.snowflake",
       "typeVersion": 1.2,
+      "executeOnce": true,
       "position": [
         224,
         0
@@ -158,14 +159,14 @@
           "id": "JCY35q9NMV7bbuFF",
           "name": "Snowflake account"
         }
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "341d8771-af05-47e8-a91e-c4959d1cd4b5",
       "name": "Okta People",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
+      "executeOnce": true,
       "position": [
         1560,
         0
@@ -174,8 +175,7 @@
         "jsCode": "const seen = new Set();\nconst out = [];\nfor (const i of $('Plan Access').all()) {\n  const p = i.json;\n  if (p.kind !== 'user' || !p.email || seen.has(p.email)) continue;\n  seen.add(p.email);\n  out.push({ json: { email: p.email, teamName: p.teamName } });\n}\nreturn out;",
         "language": "javaScript",
         "mode": "runOnceForAllItems"
-      },
-      "executeOnce": true
+      }
     },
     {
       "id": "9ad6e70d-0789-48c1-8c03-9e11f30fddfa",

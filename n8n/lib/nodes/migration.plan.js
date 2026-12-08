@@ -1,0 +1,43 @@
+// Minerva – Naming Migration › Migration SQL
+// 031: source catalog (REF_SOURCE_SYSTEM, from SOURCE_CATALOG), D-6 persona map.
+// 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
+//   CORP_EHS_WH -> CORP_EHS_SND_WH, CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER,
+//   CORP_EHS_ENGINEER -> CORP_EHS_SND_DATAENGINEER, CORP_EHS_OWNER retired
+//   (humans own nothing), CORP_EHS_DB dropped only if it holds no rows.
+// Renaming a role keeps its grants to users. Runs as N8N_SVC (Proc identity).
+/*@naming*/
+
+const T = 'MINERVA_AGENTIC.TEAM_SETUP.';
+const q = v => "'" + String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/'/g, "''") + "'";
+const out = [];
+const add = (phase, kind, sql) => out.push({ json: { step: out.length + 1, phase, kind, sql } });
+
+// ---- 031 source catalog + persona map
+add('031', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "REF_SOURCE_SYSTEM (SRC_SYS_CODE VARCHAR(50) NOT NULL PRIMARY KEY, DISPLAY_NAME VARCHAR(200) NOT NULL, CATEGORY VARCHAR(50) NOT NULL, SOURCE_KIND VARCHAR(10) NOT NULL, ALIASES ARRAY, IS_ACTIVE BOOLEAN DEFAULT TRUE, NOTE VARCHAR(500), UPDATED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP()) COMMENT = 'Minerva source platforms offered at registration; SRC_SYS_CODE is the abbreviation used in LH_ schema names (n8n/lib/naming.js SOURCE_CATALOG)'");
+const rows = SOURCE_CATALOG.map(c => 'SELECT ' + [c[0], c[1], c[2], c[3] === 'FILE' ? 'MANUAL' : 'SYSTEM'].map(q).join(', ') + ', ' + q(JSON.stringify(c[4])));
+add('031', 'dml', 'MERGE INTO ' + T + 'REF_SOURCE_SYSTEM r USING (SELECT column1 AS C, column2 AS D, column3 AS G, column4 AS K, PARSE_JSON(column5)::ARRAY AS A FROM (' + rows.join(' UNION ALL ') + ')) s ON r.SRC_SYS_CODE = s.C WHEN MATCHED THEN UPDATE SET r.DISPLAY_NAME = s.D, r.CATEGORY = s.G, r.SOURCE_KIND = s.K, r.ALIASES = s.A, r.IS_ACTIVE = TRUE, r.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (SRC_SYS_CODE, DISPLAY_NAME, CATEGORY, SOURCE_KIND, ALIASES) VALUES (s.C, s.D, s.G, s.K, s.A)');
+add('031', 'dml', 'UPDATE ' + T + "REF_SOURCE_SYSTEM SET IS_ACTIVE = FALSE, UPDATED_AT = CURRENT_TIMESTAMP() WHERE SRC_SYS_CODE NOT IN (" + SOURCE_CATALOG.map(c => q(c[0])).join(', ') + ')');
+add('031', 'dml', 'UPDATE ' + T + "SOURCE_REGISTRY SET SRC_SYS_NAME = 'sfdc', DISPLAY_NAME = 'Salesforce Incident Management' WHERE SRC_SYS_NAME = 'salesforce' AND NOT EXISTS (SELECT 1 FROM " + T + "SOURCE_REGISTRY x WHERE x.SRC_SYS_NAME = 'sfdc' AND x.SRC_SYS_INSTANCE = " + T + 'SOURCE_REGISTRY.SRC_SYS_INSTANCE)');
+add('031', 'widen', 'ALTER TABLE ' + T + 'REF_ROLE_ACCESS ALTER COLUMN ACCESS_TIER SET DATA TYPE VARCHAR(50)');
+add('031', 'widen', 'ALTER TABLE ' + T + 'ACCESS_GRANT ALTER COLUMN ACCESS_TIER SET DATA TYPE VARCHAR(50)');
+add('031', 'dml', 'UPDATE ' + T + "REF_ROLE_ACCESS SET ACCESS_TIER = IFF(MEMBER_ROLE = 'DATA_ENGINEER', 'DATAENGINEER', 'DATACONSUMER')");
+
+// ---- 032 rename CORP_EHS (sandbox)
+const team = resolveTeamNames('CORP_EHS', 'SBX');
+const R = team.roles;
+add('032', 'ddl', 'GRANT ROLE CORP_EHS_OWNER TO ROLE N8N_AGENT_ROLE');
+add('032', 'ddl', 'ALTER WAREHOUSE IF EXISTS CORP_EHS_WH RENAME TO ' + team.warehouse.name);
+add('032', 'ddl', 'ALTER ROLE IF EXISTS CORP_EHS_READER RENAME TO ' + R.dataConsumer);
+add('032', 'ddl', 'ALTER ROLE IF EXISTS CORP_EHS_ENGINEER RENAME TO ' + R.dataEngineer);
+add('032', 'retire', "EXECUTE IMMEDIATE $$ DECLARE n INTEGER DEFAULT 0; BEGIN SELECT COALESCE(SUM(ROW_COUNT), 0) INTO :n FROM CORP_EHS_DB.INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA <> 'INFORMATION_SCHEMA'; IF (n = 0) THEN DROP DATABASE CORP_EHS_DB; RETURN 'DROPPED CORP_EHS_DB (empty)'; END IF; RETURN 'KEPT CORP_EHS_DB: ' || n || ' rows'; END; $$");
+for (const d of buildTeamDdl(team)) add('032', d.kind, d.sql);
+for (const u of ['JAMAAL_SMITH@CARGILL.COM', 'JDSMITHWES@PROTONMAIL.COM']) {
+  add('032', 'user', 'ALTER USER IF EXISTS "' + u + '" SET DEFAULT_ROLE = ' + R.dataConsumer + ' DEFAULT_WAREHOUSE = ' + team.warehouse.name);
+  add('032', 'user', 'ALTER USER IF EXISTS "' + u + '" UNSET DEFAULT_NAMESPACE');
+}
+add('032', 'retire', 'REVOKE ROLE CORP_EHS_OWNER FROM USER "JAMAAL_SMITH@CARGILL.COM"');
+add('032', 'retire', 'DROP ROLE IF EXISTS CORP_EHS_OWNER');
+add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET IS_ACTIVE = FALSE, STATUS = 'REVOKED', LAST_ERROR = 'Retired by DEC-24 rename: humans own nothing', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_OWNER'");
+add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataConsumer + "', ACCESS_TIER = 'DATACONSUMER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_READER'");
+add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataEngineer + "', ACCESS_TIER = 'DATAENGINEER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_ENGINEER'");
+return out;

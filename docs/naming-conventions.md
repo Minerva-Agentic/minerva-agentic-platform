@@ -1,6 +1,6 @@
 # Minerva Naming Conventions — Snowflake Translation
 
-**Date:** 2026-12-07 · **Status:** Decided (DEC-24, DEC-25), not yet built
+**Date:** 2026-12-07 · **Status:** Decided (DEC-24, DEC-25); built for registration and SND (see §10)
 **Source reviewed:** Minerva Central "New Naming Convention (Multi Account)" (SharePoint page, printed to PDF 2026-12-07).
 **Related:** `product-intake-design.md` (registration questions), `policy-rules.md` (AC-10, M-01), `environments.md`, `org-changes.md` (OC-23).
 
@@ -32,7 +32,7 @@ Minerva's convention names objects across many AWS accounts (lakehouse `lh1`, co
 | Glue usage profile, `T-SIZE` | Warehouse size (a setting, not a name token) | **No** (value recorded) |
 | SageMaker Unified Studio project / profile / domain units, `PERSONA` | Product database + persona roles | Persona only, as a role suffix |
 | Secrets Manager, security groups | n8n credentials, Snowflake network policy | **No** |
-| Auto-propagated tags ("Eligible Tags") | **Snowflake object tags** in `MINERVA_GOVERNANCE` | **Yes**, applied by the agent |
+| Auto-propagated tags ("Eligible Tags") | **Snowflake object tags** in `MINERVA_AGENTIC.TEAM_SETUP` | **Yes**, applied by the agent |
 | `ENV` (Git branch for scripts), `ENGINE`, `OBJ_SUFFIX` | Git branches; one engine; no crawler collisions | **No** |
 
 ---
@@ -97,12 +97,14 @@ CORP_EHS_INCIDENTS_SND                          database: [OWNING_ENTITY]_[PRODU
 | Raw-serving schema (lakehouse) | `lh_[SRC_SYS_NAME]_<SRC_SYS_INSTANCE>…` + interim tail `_raw_serving` | `LH_SAP_TC2_RAW_SERVING` |
 | Curated / internal schema (compute) | `cmp_[DATA_LAYER]` | `CMP_CURATED`, `CMP_INTERNAL` |
 | Serving schema (compute) | `cmp_serving_[PURPOSE]` | `CMP_SERVING_REPORTING` |
-| Team warehouse | `[OWNING_ENTITY]_[ENV]_WH` | `CORP_EHS_SND_WH` |
-| Dedicated serving warehouse (QA/PRD only, optional) | `[OWNING_ENTITY]_[ENV]_[PURPOSE]_WH` | `CORP_EHS_PRD_REPORTING_WH` |
-| Human persona roles | `[OWNING_ENTITY]_[ENV]_[PERSONA]` | `CORP_EHS_PRD_DATACONSUMER`, `CORP_EHS_DEV_DATAENGINEER` |
-| Compute Proc role (owns product DB and `CMP_` schemas) | `[OWNING_ENTITY]_[ENV]_PROCDATAENGINEER` | `CORP_EHS_DEV_PROCDATAENGINEER` |
-| Lakehouse Proc role (owns `LH_` schemas) | `[OWNING_ENTITY]_[ENV]_PROCINGESTIONENGINEER` | `CORP_EHS_DEV_PROCINGESTIONENGINEER` |
+| Team warehouse | `[TEAM]_[ENV]_WH` | `CORP_EHS_SND_WH` |
+| Dedicated serving warehouse (QA/PRD only, optional) | `[TEAM]_[ENV]_[PURPOSE]_WH` | `CORP_EHS_PRD_REPORTING_WH` |
+| Human persona roles | `[TEAM]_[ENV]_[PERSONA]` | `CORP_EHS_PRD_DATACONSUMER`, `CORP_EHS_DEV_DATAENGINEER` |
+| Compute Proc role (owns product DB and `CMP_` schemas) | `[TEAM]_[ENV]_PROCDATAENGINEER` | `CORP_EHS_DEV_PROCDATAENGINEER` |
+| Lakehouse Proc role (owns `LH_` schemas) | `[TEAM]_[ENV]_PROCINGESTIONENGINEER` | `CORP_EHS_DEV_PROCINGESTIONENGINEER` |
 | External stage (only if files land from outside) | `[SRC_SYS_NAME]_<SRC_SYS_INSTANCE>_STG`, in the `LH_` raw schema | `LH_SAP_TC2.SAP_TC2_STG` |
+
+Roles and warehouses belong to the team (`[TEAM]` = `[AREA]_[SUBGROUP]`), so they use the team token even when a product's owning entity is the area (e.g. a `CORP_…` database is still served by `CORP_EHS_SND_WH`).
 
 Why the schemas don't repeat the owning entity and product name: the database already carries them, and Minerva's leading `[OWNING_ENTITY]_[PRODUCT_NAME]` is kept there. The `lh_` prefix and layer tokens follow Minerva; `cmp_` is the agentic addition that marks the compute side.
 
@@ -148,7 +150,7 @@ Raw data is loaded into the `LH_` schemas **only** by the ingestion workflow (to
 
 ## 5. Tags (replaces Minerva's auto-propagated "Eligible Tags")
 
-The agent sets these Snowflake object tags (defined in `MINERVA_GOVERNANCE`) on every database, schema and warehouse it creates: `OWNING_ENTITY`, `SUBGROUP`, `DATA_PRODUCT`, `DATA_LAYER`, `ENV`, `SRC_SYS_NAME`, `SRC_SYS_INSTANCE`, `CDP`. Tags let Atlan (stub) and the posture view find objects without parsing names.
+The agent sets these Snowflake object tags (defined in `MINERVA_AGENTIC.TEAM_SETUP`, migration 030) on every database, schema and warehouse it creates: `OWNING_ENTITY`, `SUBGROUP`, `PRODUCT_NAME`, `DATA_LAYER`, `ENV`, `SRC_SYS_NAME`, `SRC_SYS_INSTANCE`, `CDP`. Tags let Atlan (stub) and the posture view find objects without parsing names.
 
 ---
 
@@ -205,3 +207,32 @@ Done as one migration run by the agent (Proc identity, never a human), with a `C
 1. Full convention text from SharePoint (the clipped tails), then replace the interim `_[DATA_LAYER]` tails.
 2. Seed `REF_SUBGROUP_ABBR` from the Minerva `abbreviations.yaml` list, and read the `data_product_name.yaml` best practices (both are on internal Git, not accessible from here).
 3. Confirm the persona suffix list against the governance-approved personas.
+
+---
+
+## 10. Implementation status (2026-12-07)
+
+| Piece | Where | State |
+|---|---|---|
+| Naming logic (normalize, resolve, DDL, persona grants, source list) | `n8n/lib/naming.js`, tests in `n8n/lib/naming.test.js` (`node --test n8n/lib/naming.test.js`, 18 tests) | Built; pasted into Code nodes by `scripts/build_n8n_code.py` |
+| Columns, `SOURCE_REGISTRY`, `V_PRODUCT_NAMES`, tags | `snowflake/migrations/030_product_naming.sql` (`xV2asiUCEI1mjBos`) | Run |
+| Controlled source list (DEC-26) | `SOURCE_CATALOG` in `naming.js` → `REF_SOURCE_SYSTEM` (migration 031) | Built; migration awaiting run |
+| Registration inputs (owning entity, layers, serving purpose, sources) | Register Data Product `fOP01ezdzo52p1vv`; Team Setup Form `xcqiTr7S0PgYhIdf` (pull-downs); Git Ingest `eHLR7UuDqlnOq5EW` (`product.json` `snowflake` block) | Published (Form saved but unpublished, as before) |
+| Empty `…_SND` database at registration | Product Provisioner `LUgsiwXiDn1qEE6G` | Published |
+| DEV/QA/PRD from `RESOLVED_NAMES` + persona grants (DEC-27) | Environment Promoter `Fg7CyhoABAuDTlgG` | Published |
+| Area-repo records | Git Publisher `TmHY0z2rNeodo0mw` writes names into `product.json` `snowflake` (free-form, so the area-repo validator is unchanged) | Published |
+| Orchestrator questions + source list | Agent `RVqlQfj4LvQ8SDLP` | Draft validated; publish needs approval |
+| Rename of existing objects (§8) and new Access Provisioner | Naming Migration `t9HIyvUyFSEzpedK` (031/032); `n8n/lib/nodes/access.plan_access.js` | Built; run needs approval |
+
+### Source list (DEC-26)
+
+Registration offers these platforms; the code in brackets is the abbreviation used in schema names (`LH_<code>_<instance>`). Anything else is entered as `other: <name>` and recorded as a proposal for the data steward. The codes are proposals until the Minerva `abbreviations.yaml` list is available.
+
+| Category | Platforms |
+|---|---|
+| ERP | SAP ERP (ECC) (`sap`), SAP S/4HANA (`sap_s4`), SAP BW / BW/4HANA (`sap_bw`), Oracle JD Edwards (`jde`), Oracle E-Business Suite (`oracle_ebs`), Oracle Fusion Cloud ERP (`oracle_erp`), Microsoft Dynamics 365 (`d365`), Infor (M3 / LN) (`infor`), Oracle NetSuite (`netsuite`) |
+| CRM / SaaS | Salesforce (`sfdc`), ServiceNow (`servicenow`), Workday (`workday`), SAP SuccessFactors (`sap_sf`), SAP Ariba (`ariba`), Coupa (`coupa`), Blue Yonder (JDA) (`blue_yonder`) |
+| Plant / IoT | AVEVA PI (OSIsoft PI historian) (`pi`) |
+| Database | Oracle Database (`oracle`), Microsoft SQL Server / Azure SQL (`sqlserver`), PostgreSQL (`postgres`), MySQL (`mysql`), IBM Db2 (incl. AS/400) (`db2`), Teradata (`teradata`), SAP HANA (database) (`hana`), Snowflake (share or other account) (`snowflake`), Databricks (`databricks`), MongoDB (`mongodb`), Google BigQuery (`bigquery`), Amazon Redshift (`redshift`) |
+| API / Stream | REST / SOAP API (`api`), Kafka / event stream (`kafka`), EDI (X12 / EDIFACT) (`edi`) |
+| File | CSV file (`csv`), Flat file (delimited / fixed-width text) (`flatfile`), Excel workbook (`excel`), JSON file (`json`), XML file (`xml`), Parquet file (`parquet`), SharePoint (`sharepoint`), OneDrive (`onedrive`), SFTP / FTP drop (`sftp`), Amazon S3 (`s3`), Azure Data Lake / Blob Storage (`adls`) |

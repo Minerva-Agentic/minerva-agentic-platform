@@ -8,5 +8,7 @@ The migrations here are the DDL the setup workflows ran, kept as scripts so they
 |---|---|---|
 | `010_trial_mode.sql` | Trial Mode Setup (mPFpUXUwXGcVzmhH) | `NOTIFICATION_LOG`, trial config keys |
 | `020_change_management.sql` | Change Management Setup (Sm6DRqVauSLYBiLl) | `CHG_SEQ`, `CHANGE_REQUEST`, `ACCESS_GRANT_LOG`, `V_CHANGE_LIST`, `V_ACCESS_GRANTS_ACTIVE`, `V_TRIAL_SHOWCASE` |
+| `030_product_naming.sql` | Product Naming Setup (xV2asiUCEI1mjBos) | `DATA_PRODUCT` naming columns (`OWNING_ENTITY`, `DATA_LAYERS`, `SERVING_PURPOSE`, `SOURCE_IDS`, `RESOLVED_NAMES`, …), `SOURCE_REGISTRY`, `V_PRODUCT_NAMES`, 8 object tags (DEC-24) |
+| `031_source_catalog_and_rename.sql` | Naming Migration (t9HIyvUyFSEzpedK) — **generated**, awaiting run | `REF_SOURCE_SYSTEM` (controlled source list, DEC-26), `REF_ROLE_ACCESS` to DATAENGINEER/DATACONSUMER (DEC-27), and the DEC-24 rename of CORP_EHS: `CORP_EHS_WH`→`CORP_EHS_SND_WH`, `_READER`→`CORP_EHS_SND_DATACONSUMER`, `_ENGINEER`→`CORP_EHS_SND_DATAENGINEER`, `_OWNER` retired, `CORP_EHS_DB` dropped only if empty. Writes CHANGE_REQUEST, AUDIT_EVENT, ACCESS_GRANT_LOG. |
 
 **Going live** means leaving trial mode: `UPDATE MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG SET CONFIG_VALUE='false' WHERE CONFIG_KEY='TRIAL_MODE';`. Only do this on Jamaal's instruction.
