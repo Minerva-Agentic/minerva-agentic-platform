@@ -38,7 +38,7 @@ WORKFLOW_IDS=(
   bWiS430hvzzHWjrP  # Trial Email Test
   PkPEFIlLEVkP9Q0G  # Create Platform Repo
   xV2asiUCEI1mjBos  # Product Naming Setup (030)
-  t9HIyvUyFSEzpedK DN4PvReY30LuqEjm  # Naming Migration (031/032)
+  t9HIyvUyFSEzpedK DN4PvReY30LuqEjm WJM1CGQWBrxbJXEI  # Naming Migration (031/032)
 )
 
 OUT=n8n/workflows

@@ -26,7 +26,8 @@ Workflow JSON exports go in `workflows/`. To refresh them, run `scripts/export_n
 | Minerva – Change Management Setup | Sm6DRqVauSLYBiLl | One-off DDL | Run |
 | Minerva – Product Naming Setup | xV2asiUCEI1mjBos | One-off DDL (migration 030) | Run |
 | Minerva – Web API (public intake) | DN4PvReY30LuqEjm | 4 webhooks behind CloudFront `/api/*` (lists, submit, review, decide); built by `scripts/build_web_api.py` from `lib/nodes/web.*` | Published 2026-12-07 (DEC-30); site code in `web/` |
-| Minerva – Naming Migration (031/032) | t9HIyvUyFSEzpedK | One-off DDL + rename (migration 031/032) | Run 2026-12-07 (executions 128, 130): CORP_EHS renamed, empty `CORP_EHS_DB` and `CORP_EHS_OWNER` retired. Migration 033 (owning-entity list) run 2026-12-07 (execution 135). Migration 034 (public intake: `WEB_SUBMISSION`, `WEB_REVIEWERS`, `WEB_BASE_URL`) run 2026-12-07 (execution 241). In n8n it now only runs phase 034, which is safe to re-run |
+| Minerva – Change Log Sync | WJM1CGQWBrxbJXEI | Every 10 minutes: `CALL SP_SYNC_CHANGE_LOG()` so every activity has a change record | Published 2026-12-07 (DEC-31) |
+| Minerva – Naming Migration (031/032) | t9HIyvUyFSEzpedK | One-off DDL + rename (migration 031/032) | Run 2026-12-07 (executions 128, 130): CORP_EHS renamed, empty `CORP_EHS_DB` and `CORP_EHS_OWNER` retired. Migration 033 (owning-entity list) run 2026-12-07 (execution 135). Migration 034 (public intake: `WEB_SUBMISSION`, `WEB_REVIEWERS`, `WEB_BASE_URL`) run 2026-12-07 (execution 241). Migration 035 (complete change log, DEC-31) run 2026-12-07 (execution 324). In n8n it now only runs phase 035, which is safe to re-run |
 | Minerva – Trial Email Test | bWiS430hvzzHWjrP | Manual test | Passed |
 | Minerva – Create Platform Repo | PkPEFIlLEVkP9Q0G | One-off (created this repo) | Run |
 | Old Git Publisher / old Git Ingest | BBckGqMUtnPGcyYX / RnkhYRlBDp9LriUC | — | Unpublished; archive |

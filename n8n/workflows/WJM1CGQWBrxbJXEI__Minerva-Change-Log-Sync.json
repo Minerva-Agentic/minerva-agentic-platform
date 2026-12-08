@@ -1,0 +1,77 @@
+{
+  "id": "WJM1CGQWBrxbJXEI",
+  "name": "Minerva – Change Log Sync",
+  "description": null,
+  "active": true,
+  "activeVersionId": "2ed7eec5-03f8-45dd-9d78-bb4b3f6c4889",
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "s",
+      "name": "Every 10 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c",
+      "name": "Sync Change Log",
+      "notes": "DEC-31: turns every AUDIT_EVENT, intake decision, Okta account change and access grant into a closed CHANGE_REQUEST. Idempotent.",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CALL MINERVA_AGENTIC.TEAM_SETUP.SP_SYNC_CHANGE_LOG()"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 10 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Sync Change Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": null,
+  "tags": [],
+  "parentFolder": null
+}

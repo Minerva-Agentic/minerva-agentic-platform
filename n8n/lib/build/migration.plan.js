@@ -1,6 +1,7 @@
 // Minerva – Naming Migration › Migration SQL
 // 031: source catalog (REF_SOURCE_SYSTEM, from SOURCE_CATALOG), D-6 persona map.
 // 034: WEB_SUBMISSION + WEB_REVIEWERS / WEB_BASE_URL config (DEC-30).
+// 035: complete change log (DEC-31): SP_SYNC_CHANGE_LOG + task turn every activity into a CHANGE_REQUEST.
 // 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
 // 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
 //   CORP_EHS_WH -> CORP_EHS_SND_WH, CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER,
@@ -521,8 +522,105 @@ add('033', 'dml', 'UPDATE ' + T + "DATA_PRODUCT SET OWNING_ENTITY_LEVEL = 'ENTER
 add('034', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "WEB_SUBMISSION (SUBMISSION_ID VARCHAR(36) NOT NULL PRIMARY KEY, KIND VARCHAR(10) NOT NULL, STATUS VARCHAR(20) NOT NULL, SUBMITTER_EMAIL VARCHAR(200), SUBMITTER_NAME VARCHAR(120), TEAM_NAME VARCHAR(100), TITLE VARCHAR(200), PAYLOAD VARIANT, NAMING VARIANT, AI_REVIEW VARIANT, REVIEW_TOKEN VARCHAR(100), REVIEWER_EMAIL VARCHAR(200), REVIEW_NOTE VARCHAR(2000), RESULT VARIANT, CLIENT_IP VARCHAR(64), USER_AGENT VARCHAR(300), CREATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(), REVIEWED_AT TIMESTAMP_NTZ, UPDATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP()) COMMENT = 'Requests from the public intake site (DEC-30). PENDING_REVIEW until a WEB_REVIEWERS member approves (runs Save Team / Register Data Product) or rejects.'");
 add('034', 'dml', 'MERGE INTO ' + T + "MINERVA_CONFIG t USING (SELECT * FROM VALUES ('WEB_REVIEWERS', 'jamaal_smith@cargill.com, jdsmithwes@protonmail.com'), ('WEB_BASE_URL', 'https://dephox829dd3d.cloudfront.net')) s(K, V) ON t.CONFIG_KEY = s.K WHEN MATCHED THEN UPDATE SET CONFIG_VALUE = s.V, UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (CONFIG_KEY, CONFIG_VALUE) VALUES (s.K, s.V)");
 
+// ---- 035 complete change log: every activity becomes a CHANGE_REQUEST (DEC-31)
+// Workflows already write AUDIT_EVENT, WEB_SUBMISSION, OKTA_ACCOUNT, ACCESS_GRANT and
+// ACCESS_GRANT_LOG. SP_SYNC_CHANGE_LOG turns every row there into a closed change record
+// (idempotent: SOURCE_TABLE + SOURCE_ID), so new event types are covered without
+// touching the workflows. The n8n workflow "Minerva – Change Log Sync" calls it every 10 minutes.
+for (const c of ['ACTIVITY VARCHAR(60)', 'SOURCE_TABLE VARCHAR(30)', 'SOURCE_ID VARCHAR(400)', 'ACTOR VARCHAR(200)']) add('035', 'ddl', 'ALTER TABLE ' + T + 'CHANGE_REQUEST ADD COLUMN IF NOT EXISTS ' + c);
+add('035', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "REF_CHANGE_ACTIVITY (EVENT_TYPE VARCHAR(60) NOT NULL PRIMARY KEY, ACTIVITY VARCHAR(60) NOT NULL, CI_TYPE VARCHAR(20) NOT NULL, CHANGE_TYPE VARCHAR(20) DEFAULT 'STANDARD', RISK VARCHAR(10) DEFAULT 'LOW', LOGGED_BY_WORKFLOW BOOLEAN DEFAULT FALSE, DESCRIPTION VARCHAR(200)) COMMENT = 'Maps AUDIT_EVENT.EVENT_TYPE to a change-log activity (DEC-31). LOGGED_BY_WORKFLOW = the workflow already writes its own CHANGE_REQUEST. Unmapped event types are still logged, with ACTIVITY = EVENT_TYPE.'");
+const ACT = [
+  // event type, activity, CI type, change type, risk, logged by workflow, description
+  ['TEAM_CREATED', 'TEAM_CREATE', 'TEAM', 'STANDARD', 'LOW', false, 'Team created'],
+  ['TEAM_UPDATED', 'TEAM_UPDATE', 'TEAM', 'STANDARD', 'LOW', false, 'Team updated'],
+  ['TEAM_MEMBERS_ADDED', 'TEAM_UPDATE', 'TEAM', 'STANDARD', 'LOW', false, 'People added to team'],
+  ['TEAM_SYNCED_FROM_GIT', 'TEAM_UPDATE', 'TEAM', 'STANDARD', 'LOW', false, 'Team updated from a merged pull request'],
+  ['TEAM_RETIRED', 'TEAM_DELETE', 'TEAM', 'STANDARD', 'MEDIUM', false, 'Team retired'],
+  ['TEAM_OBJECTS_DROPPED', 'TEAM_OBJECTS_DROP', 'TEAM', 'STANDARD', 'MEDIUM', true, 'Retired team objects dropped'],
+  ['PRODUCT_REGISTERED', 'PRODUCT_REGISTER', 'PRODUCT', 'STANDARD', 'LOW', false, 'Data product registered'],
+  ['PRODUCT_SYNCED_FROM_GIT', 'PRODUCT_UPDATE', 'PRODUCT', 'STANDARD', 'LOW', false, 'Data product updated from a merged pull request'],
+  ['PRODUCT_NAMING_REJECTED', 'PRODUCT_REGISTER', 'PRODUCT', 'STANDARD', 'LOW', false, 'Data product registration rejected by naming rules'],
+  ['PRODUCT_RETIRED', 'PRODUCT_DELETE', 'PRODUCT', 'STANDARD', 'MEDIUM', false, 'Data product retired'],
+  ['PRODUCT_PROVISIONED', 'PRODUCT_SANDBOX_PROVISION', 'PRODUCT', 'STANDARD', 'LOW', false, 'Data product sandbox provisioned'],
+  ['PRODUCT_SND_PROVISIONED', 'PRODUCT_SANDBOX_PROVISION', 'PRODUCT', 'STANDARD', 'LOW', true, 'Data product sandbox provisioned'],
+  ['PRODUCT_SND_PROVISION_FAILED', 'PRODUCT_SANDBOX_PROVISION', 'PRODUCT', 'STANDARD', 'LOW', true, 'Data product sandbox provisioning failed'],
+  ['ACCESS_PROVISIONED', 'ACCESS_RECONCILE', 'ACCESS', 'STANDARD', 'LOW', false, 'Snowflake access reconciled for team'],
+  ['OKTA_PROVISION_FAILED', 'OKTA_USER_PROVISION', 'PERSON', 'STANDARD', 'LOW', false, 'Okta provisioning failed'],
+  ['OKTA_USER_DEACTIVATED', 'OKTA_USER_DEACTIVATE', 'PERSON', 'STANDARD', 'LOW', false, 'Okta user deactivated'],
+  ['GITHUB_TEAM_SYNCED', 'GITHUB_TEAM_SYNC', 'TEAM', 'STANDARD', 'LOW', false, 'GitHub team created or membership synced'],
+  ['GITHUB_TEAM_DELETED', 'GITHUB_TEAM_DELETE', 'TEAM', 'STANDARD', 'LOW', false, 'GitHub team deleted'],
+  ['GIT_MERGED', 'GIT_PR_MERGE', 'REPO', 'STANDARD', 'LOW', false, 'Pull request merged'],
+  ['ENV_PROMOTED', 'ENV_PROMOTE', 'PRODUCT', 'NORMAL', 'MEDIUM', true, 'Promoted to the next environment'],
+  ['ENV_PROMOTION_FAILED', 'ENV_PROMOTE', 'PRODUCT', 'NORMAL', 'MEDIUM', true, 'Promotion failed'],
+  ['PROMOTION_FAILED', 'ENV_PROMOTE', 'PRODUCT', 'NORMAL', 'MEDIUM', true, 'Promotion failed'],
+  ['NAMING_MIGRATED', 'PLATFORM_MIGRATION', 'PLATFORM', 'NORMAL', 'LOW', true, 'Platform migration'],
+  ['NAMING_MIGRATION_FAILED', 'PLATFORM_MIGRATION', 'PLATFORM', 'NORMAL', 'LOW', true, 'Platform migration failed'],
+];
+add('035', 'dml', 'MERGE INTO ' + T + 'REF_CHANGE_ACTIVITY r USING (SELECT column1 AS E, column2 AS A, column3 AS C, column4 AS K, column5 AS R, column6 AS W, column7 AS D FROM VALUES '
+  + ACT.map(a => '(' + [a[0], a[1], a[2], a[3], a[4]].map(q).join(', ') + ', ' + (a[5] ? 'TRUE' : 'FALSE') + ', ' + q(a[6]) + ')').join(', ')
+  + ') s ON r.EVENT_TYPE = s.E WHEN MATCHED THEN UPDATE SET r.ACTIVITY = s.A, r.CI_TYPE = s.C, r.CHANGE_TYPE = s.K, r.RISK = s.R, r.LOGGED_BY_WORKFLOW = s.W, r.DESCRIPTION = s.D WHEN NOT MATCHED THEN INSERT (EVENT_TYPE, ACTIVITY, CI_TYPE, CHANGE_TYPE, RISK, LOGGED_BY_WORKFLOW, DESCRIPTION) VALUES (s.E, s.A, s.C, s.K, s.R, s.W, s.D)');
+add('035', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "CHANGE_LOG_SYNC_RUN (RUN_ID VARCHAR(36) DEFAULT UUID_STRING(), RAN_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP(), FROM_AUDIT NUMBER, FROM_WEB NUMBER, FROM_OKTA NUMBER, FROM_ACCESS NUMBER, FROM_GRANT_LOG NUMBER) COMMENT = 'One row per SP_SYNC_CHANGE_LOG run (DEC-31)'");
+const CR = 'INSERT INTO ' + T + 'CHANGE_REQUEST (CHANGE_ID, CHANGE_TYPE, STATE, CLOSE_CODE, RISK, SHORT_DESCRIPTION, CI_TYPE, CI_ID, CI_NAME, TEAM_ID, FROM_ENV, TO_ENV, REQUESTED_BY, APPROVED_BY, APPROVAL_SOURCE, IMPLEMENTED_BY, ACTUAL_START, ACTUAL_END, EVIDENCE, CLOSED_AT, ACTIVITY, SOURCE_TABLE, SOURCE_ID, ACTOR) ';
+const notLogged = (tbl, id) => ' AND NOT EXISTS (SELECT 1 FROM ' + T + "CHANGE_REQUEST c WHERE c.SOURCE_TABLE = '" + tbl + "' AND c.SOURCE_ID = " + id + ')';
+const fromAudit = CR + "SELECT UUID_STRING(), COALESCE(m.CHANGE_TYPE, 'STANDARD'), 'CLOSED', "
+  + "CASE WHEN e.EVENT_TYPE ILIKE '%FAILED%' THEN 'FAILED' WHEN e.EVENT_TYPE ILIKE '%REJECTED%' THEN 'CANCELLED' ELSE 'SUCCESSFUL' END, COALESCE(m.RISK, 'LOW'), "
+  + "LEFT(COALESCE(m.DESCRIPTION, INITCAP(REPLACE(e.EVENT_TYPE, '_', ' '))) || COALESCE(': ' || COALESCE(e.DETAILS:productName::STRING, e.DETAILS:product::STRING, e.DETAILS:email::STRING, t.TEAM_NAME, e.DETAILS:teamName::STRING), ''), 500), "
+  + "COALESCE(m.CI_TYPE, CASE WHEN e.EVENT_TYPE LIKE 'TEAM%' THEN 'TEAM' WHEN e.EVENT_TYPE LIKE 'PRODUCT%' THEN 'PRODUCT' WHEN e.EVENT_TYPE LIKE 'OKTA%' THEN 'PERSON' WHEN e.EVENT_TYPE LIKE 'ACCESS%' THEN 'ACCESS' WHEN e.EVENT_TYPE LIKE 'GIT%' THEN 'REPO' ELSE 'PLATFORM' END), "
+  + "LEFT(COALESCE(e.DETAILS:productId::STRING, e.TEAM_ID), 36), LEFT(COALESCE(e.DETAILS:productName::STRING, e.DETAILS:email::STRING, t.TEAM_NAME, e.DETAILS:teamName::STRING), 300), e.TEAM_ID, "
+  + "COALESCE(e.DETAILS:fromEnv::STRING, e.DETAILS:env::STRING, 'SBX'), COALESCE(e.DETAILS:toEnv::STRING, e.DETAILS:env::STRING, 'SBX'), "
+  + "LEFT(COALESCE(e.DETAILS:requestedBy::STRING, e.DETAILS:submittedBy::STRING, e.DETAILS:mergedBy::STRING, e.ACTOR), 320), LEFT(COALESCE(e.DETAILS:approvedBy::STRING, e.DETAILS:approver::STRING), 320), e.SOURCE, "
+  + "LEFT('N8N_SVC (' || COALESCE(e.ACTOR, 'workflow') || ')', 100), e.CREATED_AT, e.CREATED_AT, "
+  + "OBJECT_CONSTRUCT('auditEventId', e.EVENT_ID, 'eventType', e.EVENT_TYPE, 'requestId', e.REQUEST_ID, 'gitPrNumber', e.GIT_PR_NUMBER, 'gitCommitSha', e.GIT_COMMIT_SHA, 'details', e.DETAILS), e.CREATED_AT, "
+  + "COALESCE(m.ACTIVITY, e.EVENT_TYPE), 'AUDIT_EVENT', e.EVENT_ID, e.ACTOR "
+  + 'FROM ' + T + 'AUDIT_EVENT e LEFT JOIN ' + T + 'REF_CHANGE_ACTIVITY m ON m.EVENT_TYPE = e.EVENT_TYPE LEFT JOIN ' + T + 'TEAM t ON t.TEAM_ID = e.TEAM_ID '
+  + 'WHERE NOT COALESCE(m.LOGGED_BY_WORKFLOW, FALSE)' + notLogged('AUDIT_EVENT', 'e.EVENT_ID') + ' ORDER BY e.CREATED_AT';
+const webStage = "SELECT w.*, s.STAGE, IFF(s.STAGE = 'SUBMITTED', w.CREATED_AT, COALESCE(w.REVIEWED_AT, w.UPDATED_AT)) AS AT FROM " + T + "WEB_SUBMISSION w, (SELECT 'SUBMITTED' AS STAGE UNION ALL SELECT 'DECIDED') s WHERE s.STAGE = 'SUBMITTED' OR w.STATUS IN ('APPROVED', 'REJECTED', 'FAILED')";
+const fromWeb = CR + "SELECT UUID_STRING(), 'STANDARD', 'CLOSED', CASE WHEN x.STAGE = 'SUBMITTED' THEN 'SUCCESSFUL' WHEN x.STATUS = 'APPROVED' THEN 'SUCCESSFUL' WHEN x.STATUS = 'REJECTED' THEN 'CANCELLED' ELSE 'FAILED' END, 'LOW', "
+  + "LEFT(CASE WHEN x.STAGE = 'SUBMITTED' THEN 'Intake request submitted: ' WHEN x.STATUS = 'APPROVED' THEN 'Intake request approved: ' WHEN x.STATUS = 'REJECTED' THEN 'Intake request rejected: ' ELSE 'Intake request approved but provisioning failed: ' END || COALESCE(x.TITLE, x.TEAM_NAME, ''), 500), "
+  + "IFF(x.KIND = 'TEAM', 'TEAM', 'PRODUCT'), x.SUBMISSION_ID, LEFT(COALESCE(x.NAMING:productName::STRING, x.TEAM_NAME), 300), tt.TEAM_ID, 'SBX', 'SBX', "
+  + "x.SUBMITTER_EMAIL, IFF(x.STAGE = 'DECIDED', x.REVIEWER_EMAIL, NULL), 'WEB_REVIEW', 'N8N_SVC (Web API)', x.AT, x.AT, "
+  + "OBJECT_CONSTRUCT('submissionId', x.SUBMISSION_ID, 'kind', x.KIND, 'status', x.STATUS, 'payload', x.PAYLOAD, 'naming', x.NAMING, 'aiReview', x.AI_REVIEW, 'reviewNote', x.REVIEW_NOTE, 'result', x.RESULT), x.AT, "
+  + "CASE WHEN x.STAGE = 'SUBMITTED' THEN 'INTAKE_SUBMIT' WHEN x.STATUS = 'APPROVED' THEN 'INTAKE_APPROVE' WHEN x.STATUS = 'REJECTED' THEN 'INTAKE_REJECT' ELSE 'INTAKE_FAIL' END, "
+  + "'WEB_SUBMISSION', x.SUBMISSION_ID || ':' || IFF(x.STAGE = 'SUBMITTED', 'SUBMITTED', x.STATUS), IFF(x.STAGE = 'SUBMITTED', x.SUBMITTER_EMAIL, x.REVIEWER_EMAIL) "
+  + 'FROM (' + webStage + ') x LEFT JOIN (SELECT TEAM_NAME, MAX(TEAM_ID) AS TEAM_ID FROM ' + T + 'TEAM GROUP BY TEAM_NAME) tt ON tt.TEAM_NAME = x.TEAM_NAME WHERE TRUE' + notLogged('WEB_SUBMISSION', "x.SUBMISSION_ID || ':' || IFF(x.STAGE = 'SUBMITTED', 'SUBMITTED', x.STATUS)") + ' ORDER BY x.AT';
+const oktaKey = "'OKTA:' || o.EMAIL || ':' || COALESCE(o.OKTA_STATUS, '') || ':' || COALESCE(o.IN_ACCESS_GROUP::STRING, '')";
+const fromOkta = CR + "SELECT UUID_STRING(), 'STANDARD', 'CLOSED', 'SUCCESSFUL', 'LOW', LEFT('Okta account ' || LOWER(COALESCE(o.OKTA_STATUS, 'updated')) || IFF(o.IN_ACCESS_GROUP, ', in the Snowflake access group', '') || ': ' || o.EMAIL, 500), "
+  + "'PERSON', LEFT(o.OKTA_USER_ID, 36), o.EMAIL, tt.TEAM_ID, 'SBX', 'SBX', 'Access Provisioner', NULL, 'AGENT', 'N8N_SVC (Okta Provisioner)', o.UPDATED_AT, o.UPDATED_AT, "
+  + "OBJECT_CONSTRUCT('email', o.EMAIL, 'oktaUserId', o.OKTA_USER_ID, 'status', o.OKTA_STATUS, 'inAccessGroup', o.IN_ACCESS_GROUP, 'activationEmailSent', o.ACTIVATION_EMAIL_SENT, 'createdByAutomation', o.CREATED_BY_AUTOMATION, 'team', o.LAST_TEAM), o.UPDATED_AT, "
+  + "IFF(o.OKTA_STATUS IN ('DEPROVISIONED', 'SUSPENDED'), 'OKTA_USER_DEACTIVATE', 'OKTA_USER_PROVISION'), 'OKTA_ACCOUNT', " + oktaKey + ", 'okta-provisioner' "
+  + 'FROM ' + T + 'OKTA_ACCOUNT o LEFT JOIN (SELECT TEAM_NAME, MAX(TEAM_ID) AS TEAM_ID FROM ' + T + 'TEAM GROUP BY TEAM_NAME) tt ON tt.TEAM_NAME = o.LAST_TEAM WHERE NOT (o.OKTA_STATUS = \'DEPROVISIONED\' AND EXISTS (SELECT 1 FROM ' + T + "AUDIT_EVENT a WHERE a.EVENT_TYPE = 'OKTA_USER_DEACTIVATED' AND LOWER(a.DETAILS:email::STRING) = LOWER(o.EMAIL)))" + notLogged('OKTA_ACCOUNT', oktaKey);
+const grantKey = "'GRANT:' || g.TEAM_ID || ':' || g.SNOWFLAKE_ROLE || ':' || COALESCE(g.USER_NAME, g.EMAIL, '') || ':' || COALESCE(g.STATUS, '') || ':' || g.IS_ACTIVE::STRING";
+const fromAccess = CR + "SELECT UUID_STRING(), 'STANDARD', 'CLOSED', IFF(g.LAST_ERROR IS NOT NULL AND g.IS_ACTIVE, 'FAILED', 'SUCCESSFUL'), 'LOW', "
+  + "LEFT(IFF(g.IS_ACTIVE, 'Snowflake role granted: ', 'Snowflake role revoked: ') || g.SNOWFLAKE_ROLE || ' ' || IFF(g.IS_ACTIVE, 'to ', 'from ') || COALESCE(g.EMAIL, g.USER_NAME), 500), "
+  + "'ACCESS', g.TEAM_ID, LEFT(g.SNOWFLAKE_ROLE, 300), g.TEAM_ID, 'SBX', 'SBX', 'Access Provisioner', NULL, 'AGENT', 'N8N_SVC (Access Provisioner)', g.UPDATED_AT, g.UPDATED_AT, "
+  + "OBJECT_CONSTRUCT('role', g.SNOWFLAKE_ROLE, 'user', g.USER_NAME, 'email', g.EMAIL, 'tier', g.ACCESS_TIER, 'status', g.STATUS, 'active', g.IS_ACTIVE, 'error', g.LAST_ERROR, 'requestId', g.REQUEST_ID), g.UPDATED_AT, "
+  + "IFF(g.IS_ACTIVE, 'ACCESS_GRANT', 'ACCESS_REVOKE'), 'ACCESS_GRANT', " + grantKey + ", 'access-provisioner' "
+  + 'FROM ' + T + 'ACCESS_GRANT g WHERE TRUE' + notLogged('ACCESS_GRANT', grantKey) + ' ORDER BY g.UPDATED_AT';
+const fromGrantLog = CR + "SELECT l.GRANT_ID, 'STANDARD', 'CLOSED', IFF(l.ERROR IS NULL, 'SUCCESSFUL', 'FAILED'), 'LOW', LEFT(INITCAP(COALESCE(l.STATUS, 'changed')) || ' ' || l.SNOWFLAKE_ROLE || ' for ' || l.MEMBER_EMAIL, 500), "
+  + "'ACCESS', l.TEAM_ID, LEFT(l.SNOWFLAKE_ROLE, 300), l.TEAM_ID, l.ENV, l.ENV, l.MEMBER_EMAIL, l.APPROVED_BY, l.APPROVAL_SOURCE, 'N8N_SVC', l.GRANTED_AT, l.GRANTED_AT, "
+  + "OBJECT_CONSTRUCT('grantId', l.GRANT_ID, 'justification', l.JUSTIFICATION, 'accessLevel', l.ACCESS_LEVEL, 'error', l.ERROR, 'expiresAt', l.EXPIRES_AT), l.GRANTED_AT, "
+  + "IFF(l.STATUS = 'REVOKED', 'ACCESS_REVOKE', 'ACCESS_GRANT'), 'ACCESS_GRANT_LOG', l.GRANT_ID, l.APPROVED_BY FROM " + T + 'ACCESS_GRANT_LOG l WHERE l.CHANGE_ID IS NULL' + notLogged('ACCESS_GRANT_LOG', 'l.GRANT_ID');
+const label = 'UPDATE ' + T + "CHANGE_REQUEST SET ACTIVITY = CASE WHEN IMPLEMENTED_BY ILIKE '%Promoter%' THEN 'ENV_PROMOTE' WHEN IMPLEMENTED_BY ILIKE '%Product Provisioner%' THEN 'PRODUCT_SANDBOX_PROVISION' WHEN IMPLEMENTED_BY ILIKE '%Migration%' THEN 'PLATFORM_MIGRATION' WHEN IMPLEMENTED_BY ILIKE '%cleanup%' THEN 'TEAM_OBJECTS_DROP' ELSE 'OTHER' END, SOURCE_TABLE = 'WORKFLOW', ACTOR = COALESCE(ACTOR, IMPLEMENTED_BY) WHERE ACTIVITY IS NULL";
+const proc = 'CREATE OR REPLACE PROCEDURE ' + T + "SP_SYNC_CHANGE_LOG() RETURNS VARCHAR LANGUAGE SQL COMMENT = 'Turns every recorded activity into a closed CHANGE_REQUEST (DEC-31). Idempotent; safe to call any time.' EXECUTE AS OWNER AS $$\n"
+  + 'DECLARE n_audit INTEGER DEFAULT 0; n_web INTEGER DEFAULT 0; n_okta INTEGER DEFAULT 0; n_access INTEGER DEFAULT 0; n_log INTEGER DEFAULT 0;\nBEGIN\n  BEGIN TRANSACTION;\n'
+  + '  ' + fromAudit + ';\n  n_audit := SQLROWCOUNT;\n'
+  + '  ' + fromWeb + ';\n  n_web := SQLROWCOUNT;\n'
+  + '  ' + fromOkta + ';\n  n_okta := SQLROWCOUNT;\n'
+  + '  ' + fromAccess + ';\n  n_access := SQLROWCOUNT;\n'
+  + '  ' + fromGrantLog + ';\n  n_log := SQLROWCOUNT;\n'
+  + '  UPDATE ' + T + "ACCESS_GRANT_LOG l SET CHANGE_ID = l.GRANT_ID WHERE l.CHANGE_ID IS NULL AND EXISTS (SELECT 1 FROM " + T + "CHANGE_REQUEST c WHERE c.SOURCE_TABLE = 'ACCESS_GRANT_LOG' AND c.SOURCE_ID = l.GRANT_ID);\n"
+  + '  ' + label + ';\n'
+  + '  INSERT INTO ' + T + 'CHANGE_LOG_SYNC_RUN (FROM_AUDIT, FROM_WEB, FROM_OKTA, FROM_ACCESS, FROM_GRANT_LOG) SELECT :n_audit, :n_web, :n_okta, :n_access, :n_log;\n'
+  + "  COMMIT;\n  RETURN 'audit ' || n_audit || ', web ' || n_web || ', okta ' || n_okta || ', access ' || n_access || ', grant log ' || n_log;\nEXCEPTION\n  WHEN OTHER THEN\n    ROLLBACK;\n    RAISE;\nEND;\n$$";
+add('035', 'ddl', proc);
+add('035', 'ddl', 'CREATE OR REPLACE VIEW ' + T + "V_CHANGE_LIST AS SELECT 'CHG' || LPAD(c.CHANGE_SEQ::STRING, 7, '0') AS CHANGE_NUMBER, c.ACTIVITY, c.CHANGE_TYPE, c.STATE, c.CLOSE_CODE, c.RISK, "
+  + 'c.SHORT_DESCRIPTION, t.TEAM_NAME, c.CI_TYPE, c.CI_NAME, c.FROM_ENV, c.TO_ENV, c.REQUESTED_BY, c.APPROVED_BY, c.APPROVAL_SOURCE, c.ACTOR, c.IMPLEMENTED_BY, c.PLANNED_START, c.ACTUAL_START, c.ACTUAL_END, '
+  + "DATEDIFF('second', c.ACTUAL_START, c.ACTUAL_END) AS IMPLEMENT_SECONDS, (SELECT COUNT(*) FROM " + T + 'ACCESS_GRANT_LOG g WHERE g.CHANGE_ID = c.CHANGE_ID) AS GRANTS_APPLIED, '
+  + 'c.SOURCE_TABLE, c.SOURCE_ID, c.VALIDATION, c.EVIDENCE, c.CHANGE_ID, c.CREATED_AT FROM ' + T + 'CHANGE_REQUEST c LEFT JOIN ' + T + 'TEAM t ON t.TEAM_ID = c.TEAM_ID');
+add('035', 'backfill', 'CALL ' + T + 'SP_SYNC_CHANGE_LOG()');
+
 // 031/032 were applied 2026-12-07 (executions 128 and 130; change a0058b40-52e4-4efa-a797-2342e638ac6c).
 // 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
 // The generated .sql files keep every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033'];
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));
