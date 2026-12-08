@@ -19,16 +19,19 @@ plan.forEach((p, i) => {
   }
 });
 const ok = errors.length === 0;
+const reseedOnly = plan.every(p => p.phase === '031'); // 031 re-run after 032 was applied: no grants change
 const hex = n => { let s = ''; for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const changeId = hex(8) + '-' + hex(4) + '-4' + hex(3) + '-a' + hex(3) + '-' + hex(12);
 const teamSql = '(SELECT TEAM_ID FROM ' + T + "TEAM WHERE TEAM_NAME = 'CORP_EHS')";
 const objects = { warehouse: 'CORP_EHS_WH -> CORP_EHS_SND_WH', roles: ['CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER', 'CORP_EHS_ENGINEER -> CORP_EHS_SND_DATAENGINEER', 'CORP_EHS_OWNER retired', 'CORP_EHS_SND_PROCDATAENGINEER, CORP_EHS_SND_PROCINGESTIONENGINEER created'], database: notes.join('; ') || 'CORP_EHS_DB check did not report', catalog: 'REF_SOURCE_SYSTEM seeded' };
 const out = [];
 out.push('INSERT INTO ' + T + "CHANGE_REQUEST (CHANGE_ID, CHANGE_TYPE, STATE, CLOSE_CODE, RISK, SHORT_DESCRIPTION, CI_TYPE, CI_ID, CI_NAME, TEAM_ID, FROM_ENV, TO_ENV, REQUESTED_BY, APPROVED_BY, APPROVAL_SOURCE, IMPLEMENTED_BY, ACTUAL_START, ACTUAL_END, VALIDATION, EVIDENCE, CLOSED_AT) SELECT '"
-  + changeId + "', 'NORMAL', 'CLOSED', '" + (ok ? 'SUCCESSFUL' : 'FAILED') + "', 'LOW', 'DEC-24 rename of CORP_EHS sandbox objects; source catalog (migrations 031/032)', 'TEAM', " + teamSql + ", 'CORP_EHS', " + teamSql + ", 'SBX', 'SBX', 'Minerva platform team', 'jamaal_smith@cargill.com', 'DECISION_DEC-24_C', 'N8N_SVC (Naming Migration)', DATEADD('minute', -2, CURRENT_TIMESTAMP()), CURRENT_TIMESTAMP(), PARSE_JSON('"
+  + changeId + "', 'NORMAL', 'CLOSED', '" + (ok ? 'SUCCESSFUL' : 'FAILED') + "', 'LOW', '" + (reseedOnly ? 'Source catalog re-seed (migration 031 re-run)' : 'DEC-24 rename of CORP_EHS sandbox objects; source catalog (migrations 031/032)') + "', 'TEAM', " + teamSql + ", 'CORP_EHS', " + teamSql + ", 'SBX', 'SBX', 'Minerva platform team', 'jamaal_smith@cargill.com', 'DECISION_DEC-24_C', 'N8N_SVC (Naming Migration)', DATEADD('minute', -2, CURRENT_TIMESTAMP()), CURRENT_TIMESTAMP(), PARSE_JSON('"
   + esc(JSON.stringify({ migrated: ok, statementsRun: plan.length, failed: errors.length, warnings: warnings.length })) + "'), PARSE_JSON('" + esc(JSON.stringify({ objects, errors, warnings, n8nExecution: $execution.id })) + "'), CURRENT_TIMESTAMP()");
 out.push('INSERT INTO ' + T + "AUDIT_EVENT (TEAM_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT " + teamSql + ", '" + (ok ? 'NAMING_MIGRATED' : 'NAMING_MIGRATION_FAILED') + "', 'naming-migration', PARSE_JSON('" + esc(JSON.stringify({ changeId, objects, errors, warnings })) + "'), 'AGENT'");
 // Re-issued grants: renamed roles keep their user grants; log them under the new names.
+if (!reseedOnly) {
 out.push('INSERT INTO ' + T + "ACCESS_GRANT_LOG (MEMBER_EMAIL, SNOWFLAKE_ROLE, TEAM_ID, ENV, ACCESS_LEVEL, JUSTIFICATION, APPROVED_BY, APPROVAL_SOURCE, CHANGE_ID, STATUS, ERROR, EXPIRES_AT) SELECT LOWER(g.USER_NAME), g.SNOWFLAKE_ROLE, g.TEAM_ID, 'SBX', g.ACCESS_TIER, 'Role renamed by DEC-24 (grant carried over)', 'jamaal_smith@cargill.com', 'DECISION_DEC-24_C', '" + changeId + "', 'GRANTED', NULL, DATEADD('month', 12, CURRENT_TIMESTAMP()) FROM " + T + "ACCESS_GRANT g WHERE g.IS_ACTIVE AND g.SNOWFLAKE_ROLE LIKE 'CORP_EHS_SND_%'");
 out.push('INSERT INTO ' + T + "ACCESS_GRANT_LOG (MEMBER_EMAIL, SNOWFLAKE_ROLE, TEAM_ID, ENV, ACCESS_LEVEL, JUSTIFICATION, APPROVED_BY, APPROVAL_SOURCE, CHANGE_ID, STATUS, ERROR, EXPIRES_AT) SELECT LOWER(g.USER_NAME), g.SNOWFLAKE_ROLE, g.TEAM_ID, 'SBX', 'OWNER', 'Owner role retired by DEC-24: humans own nothing', 'jamaal_smith@cargill.com', 'DECISION_DEC-24_C', '" + changeId + "', 'REVOKED', NULL, NULL FROM " + T + "ACCESS_GRANT g WHERE g.SNOWFLAKE_ROLE = 'CORP_EHS_OWNER'");
+}
 return out.map(sql => ({ json: { sql, ok, changeId, errors: JSON.stringify(errors), warnings: JSON.stringify(warnings), notes: notes.join('; ') } }));

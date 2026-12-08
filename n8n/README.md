@@ -6,14 +6,14 @@ Workflow JSON exports go in `workflows/`. To refresh them, run `scripts/export_n
 
 | Component | ID | Type | State |
 |---|---|---|---|
-| Minerva Orchestrator (n8n Agent, claude-sonnet-5) | RVqlQfj4LvQ8SDLP | Agent (chat) | Published; draft with naming questions and the controlled source list pending publish |
+| Minerva Orchestrator (n8n Agent, claude-sonnet-5) | RVqlQfj4LvQ8SDLP | Agent (chat) | Published 2026-12-07 with the naming questions and the controlled source list |
 | Minerva Tool – Lookup Teams and Products | vr24fZZS2mVQKW9H | Agent tool | Published |
 | Minerva Tool – Save Team | 33KHOAd4LabyRGV4 | Agent tool (requires approval) | Published |
 | Minerva Tool – Register Data Product | fOP01ezdzo52p1vv | Agent tool (requires approval) | Published |
 | Minerva – Team Setup Form | xcqiTr7S0PgYhIdf | Form (alternative intake; source pull-downs, DEC-26) | Draft (not published) |
 | Minerva – Git Publisher (area repos) | TmHY0z2rNeodo0mw | Sub-workflow | Published |
 | Minerva – Git Ingest (area repos) | eHLR7UuDqlnOq5EW | Org webhook `/webhook/minerva-github-v2` | Published |
-| Minerva – Access Provisioner | odk0z4RfOiP4JpE2 | Sub-workflow | Published (legacy `<TEAM>_DB` naming until the 031/032 run; the new plan is `n8n/lib/nodes/access.plan_access.js`) |
+| Minerva – Access Provisioner | odk0z4RfOiP4JpE2 | Sub-workflow | Published 2026-12-07 on DEC-24/27 naming (`n8n/lib/nodes/access.plan_access.js`); all teams reconciled (execution 131) |
 | Minerva – Okta Provisioner | 9abeUESprcj8grJB | Sub-workflow | Published |
 | Minerva – Product Provisioner | LUgsiwXiDn1qEE6G | Sub-workflow: creates the empty `<OWNING_ENTITY>_<PRODUCT>_SND` database at registration (DEC-25) | Published |
 | Minerva – Environment Promoter | Fg7CyhoABAuDTlgG | Sub-workflow (DEV/QA/PRD product databases from `RESOLVED_NAMES`; writes promotion, change and grant records) | Published |
@@ -25,7 +25,7 @@ Workflow JSON exports go in `workflows/`. To refresh them, run `scripts/export_n
 | Minerva – Trial Mode Setup | mPFpUXUwXGcVzmhH | One-off DDL | Run |
 | Minerva – Change Management Setup | Sm6DRqVauSLYBiLl | One-off DDL | Run |
 | Minerva – Product Naming Setup | xV2asiUCEI1mjBos | One-off DDL (migration 030) | Run |
-| Minerva – Naming Migration (031/032) | t9HIyvUyFSEzpedK | One-off DDL + rename (migration 031/032) | Built, not yet run (needs approval: drops the empty `CORP_EHS_DB` and the `CORP_EHS_OWNER` role) |
+| Minerva – Naming Migration (031/032) | t9HIyvUyFSEzpedK | One-off DDL + rename (migration 031/032) | Run 2026-12-07 (executions 128, 130): CORP_EHS renamed, empty `CORP_EHS_DB` and `CORP_EHS_OWNER` retired. In n8n it now only re-runs phase 031 |
 | Minerva – Trial Email Test | bWiS430hvzzHWjrP | Manual test | Passed |
 | Minerva – Create Platform Repo | PkPEFIlLEVkP9Q0G | One-off (created this repo) | Run |
 | Old Git Publisher / old Git Ingest | BBckGqMUtnPGcyYX / RnkhYRlBDp9LriUC | — | Unpublished; archive |

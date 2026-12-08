@@ -131,7 +131,7 @@ Entries OC-18 to OC-22 come from the data product registration design (`product-
 - **Agentic-first control:** until the platform owner declares it ready for real testing (`TRIAL_MODE='false'`), every communication goes only to the demo owner. Each email is tagged `[TRIAL]` and lists its intended recipients. The system fails closed: any other value means trial mode. `V_TRIAL_SHOWCASE` gives a timeline for stakeholder demos.
 
 ### OC-16 Role renames
-- Data Owner → Data Product Manager; Architect → Technical Analyst, matching the policy's personas. Designed (decision D-6); CORP_EHS migration is pending.
+- Data Owner → Data Product Manager; Architect → Technical Analyst, matching the policy's personas. Designed (decision D-6); applied to CORP_EHS on 2026-12-07 by migration 031/032.
 
 ### OC-17 Enterprise systems as stubs
 - Atlan and Clarizen are represented by stored IDs and agent-drafted packs in Snowflake (decision D-4). SailPoint and ServiceNow were originally stubs too; OC-06 and OC-12 replaced them with working in-platform equivalents.

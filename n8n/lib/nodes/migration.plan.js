@@ -14,8 +14,8 @@ const add = (phase, kind, sql) => out.push({ json: { step: out.length + 1, phase
 
 // ---- 031 source catalog + persona map
 add('031', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "REF_SOURCE_SYSTEM (SRC_SYS_CODE VARCHAR(50) NOT NULL PRIMARY KEY, DISPLAY_NAME VARCHAR(200) NOT NULL, CATEGORY VARCHAR(50) NOT NULL, SOURCE_KIND VARCHAR(10) NOT NULL, ALIASES ARRAY, IS_ACTIVE BOOLEAN DEFAULT TRUE, NOTE VARCHAR(500), UPDATED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP()) COMMENT = 'Minerva source platforms offered at registration; SRC_SYS_CODE is the abbreviation used in LH_ schema names (n8n/lib/naming.js SOURCE_CATALOG)'");
-const rows = SOURCE_CATALOG.map(c => 'SELECT ' + [c[0], c[1], c[2], c[3] === 'FILE' ? 'MANUAL' : 'SYSTEM'].map(q).join(', ') + ', ' + q(JSON.stringify(c[4])));
-add('031', 'dml', 'MERGE INTO ' + T + 'REF_SOURCE_SYSTEM r USING (SELECT column1 AS C, column2 AS D, column3 AS G, column4 AS K, PARSE_JSON(column5)::ARRAY AS A FROM (' + rows.join(' UNION ALL ') + ')) s ON r.SRC_SYS_CODE = s.C WHEN MATCHED THEN UPDATE SET r.DISPLAY_NAME = s.D, r.CATEGORY = s.G, r.SOURCE_KIND = s.K, r.ALIASES = s.A, r.IS_ACTIVE = TRUE, r.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (SRC_SYS_CODE, DISPLAY_NAME, CATEGORY, SOURCE_KIND, ALIASES) VALUES (s.C, s.D, s.G, s.K, s.A)');
+const rows = SOURCE_CATALOG.map(c => '(' + [c[0], c[1], c[2], c[3] === 'FILE' ? 'MANUAL' : 'SYSTEM'].map(q).join(', ') + ', ' + q(JSON.stringify(c[4])) + ')');
+add('031', 'dml', 'MERGE INTO ' + T + 'REF_SOURCE_SYSTEM r USING (SELECT column1 AS C, column2 AS D, column3 AS G, column4 AS K, PARSE_JSON(column5)::ARRAY AS A FROM VALUES ' + rows.join(', ') + ') s ON r.SRC_SYS_CODE = s.C WHEN MATCHED THEN UPDATE SET r.DISPLAY_NAME = s.D, r.CATEGORY = s.G, r.SOURCE_KIND = s.K, r.ALIASES = s.A, r.IS_ACTIVE = TRUE, r.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (SRC_SYS_CODE, DISPLAY_NAME, CATEGORY, SOURCE_KIND, ALIASES) VALUES (s.C, s.D, s.G, s.K, s.A)');
 add('031', 'dml', 'UPDATE ' + T + "REF_SOURCE_SYSTEM SET IS_ACTIVE = FALSE, UPDATED_AT = CURRENT_TIMESTAMP() WHERE SRC_SYS_CODE NOT IN (" + SOURCE_CATALOG.map(c => q(c[0])).join(', ') + ')');
 add('031', 'dml', 'UPDATE ' + T + "SOURCE_REGISTRY SET SRC_SYS_NAME = 'sfdc', DISPLAY_NAME = 'Salesforce Incident Management' WHERE SRC_SYS_NAME = 'salesforce' AND NOT EXISTS (SELECT 1 FROM " + T + "SOURCE_REGISTRY x WHERE x.SRC_SYS_NAME = 'sfdc' AND x.SRC_SYS_INSTANCE = " + T + 'SOURCE_REGISTRY.SRC_SYS_INSTANCE)');
 add('031', 'widen', 'ALTER TABLE ' + T + 'REF_ROLE_ACCESS ALTER COLUMN ACCESS_TIER SET DATA TYPE VARCHAR(50)');
@@ -40,4 +40,7 @@ add('032', 'retire', 'DROP ROLE IF EXISTS CORP_EHS_OWNER');
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET IS_ACTIVE = FALSE, STATUS = 'REVOKED', LAST_ERROR = 'Retired by DEC-24 rename: humans own nothing', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_OWNER'");
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataConsumer + "', ACCESS_TIER = 'DATACONSUMER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_READER'");
 add('032', 'record', 'UPDATE ' + T + "ACCESS_GRANT SET SNOWFLAKE_ROLE = '" + R.dataEngineer + "', ACCESS_TIER = 'DATAENGINEER', UPDATED_AT = CURRENT_TIMESTAMP() WHERE SNOWFLAKE_ROLE = 'CORP_EHS_ENGINEER'");
-return out;
+// 032 was applied 2026-12-07 (execution 128, change a0058b40-52e4-4efa-a797-2342e638ac6c); its retire and
+// rename steps are not re-runnable, so inside n8n only 031 runs again. The generated .sql file keeps every step.
+const APPLIED = typeof $input === 'undefined' ? [] : ['032'];
+return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));
