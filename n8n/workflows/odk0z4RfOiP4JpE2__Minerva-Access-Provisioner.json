@@ -1,0 +1,344 @@
+{
+  "id": "odk0z4RfOiP4JpE2",
+  "name": "Minerva – Access Provisioner",
+  "description": "Provisions Snowflake access for Minerva teams from TEAM_MEMBER and REF_ROLE_ACCESS.",
+  "active": true,
+  "activeVersionId": "931b5ce6-aee9-4dd0-94e4-c915083844ff",
+  "isArchived": false,
+  "versionCounter": 4,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "92ce5cec-5950-44bf-82ee-54d5a90e5b7d",
+      "name": "Called by Team Setup",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "teamId",
+              "type": "string"
+            },
+            {
+              "name": "teamName",
+              "type": "string"
+            },
+            {
+              "name": "requestId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ebea6e64-a7e9-498d-a14b-6fc90261a7f6",
+      "name": "Load Access Inputs",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.IS_ACTIVE, '{{ $json.requestId || '' }}' AS REQUEST_ID, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('role', g.SNOWFLAKE_ROLE, 'user', g.USER_NAME))) FROM MINERVA_AGENTIC.TEAM_SETUP.ACCESS_GRANT g WHERE g.IS_ACTIVE AND g.TEAM_ID = t.TEAM_ID) AS CURRENT_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('member', a.MEMBER_ROLE, 'tier', a.ACCESS_TIER))) FROM MINERVA_AGENTIC.TEAM_SETUP.REF_ROLE_ACCESS a) AS MAP_JSON FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t WHERE t.TEAM_ID = '{{ $json.teamId || '' }}' OR t.TEAM_NAME = '{{ $json.teamName || '' }}'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "a713513b-d828-41e7-aeb3-3ae7e8383479",
+      "name": "Plan Access",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const parse = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };\nconst uq = u => '\"' + String(u).toUpperCase().replace(/\"/g, '\"\"') + '\"';\nconst sq = v => \"'\" + String(v).replace(/'/g, \"''\") + \"'\";\nconst rank = { READER: 1, ENGINEER: 2, OWNER: 3 };\nconst displayName = e => String(e).split('@')[0].split('_').map(p => p.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('-')).join(' ');\nconst POLICY = 'MINERVA_AGENTIC.SECURITY.MINERVA_SSO_ONLY';\nconst out = [];\nconst seen = new Set();\nfor (const item of $input.all()) {\n  const t = item.json;\n  if (!t.TEAM_ID || seen.has(t.TEAM_ID)) continue;\n  seen.add(t.TEAM_ID);\n  const N = String(t.TEAM_NAME).toUpperCase().replace(/[^A-Z0-9_]/g, '_');\n  const DB = N + '_DB', WH = N + '_WH', R = N + '_READER', E = N + '_ENGINEER', O = N + '_OWNER';\n  const tierRole = { READER: R, ENGINEER: E, OWNER: O };\n  const base = { teamId: t.TEAM_ID, teamName: N, requestId: t.REQUEST_ID || '' };\n  const add = (kind, sql, extra) => out.push({ json: Object.assign({}, base, { kind, sql }, extra || {}) });\n  const active = t.IS_ACTIVE === true || t.IS_ACTIVE === 'true' || t.IS_ACTIVE === 1;\n  if (active) {\n    const c = \"COMMENT = 'Minerva team \" + N + \" (managed by n8n access provisioner)'\";\n    add('setup', 'CREATE ROLE IF NOT EXISTS ' + R + ' ' + c);\n    add('setup', 'CREATE ROLE IF NOT EXISTS ' + E + ' ' + c);\n    add('setup', 'CREATE ROLE IF NOT EXISTS ' + O + ' ' + c);\n    add('setup', 'GRANT ROLE ' + R + ' TO ROLE ' + E);\n    add('setup', 'GRANT ROLE ' + E + ' TO ROLE ' + O);\n    add('setup', 'GRANT ROLE ' + O + ' TO ROLE SYSADMIN');\n    add('setup', 'CREATE DATABASE IF NOT EXISTS ' + DB + ' ' + c);\n    add('setup', 'CREATE WAREHOUSE IF NOT EXISTS ' + WH + \" WITH WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE \" + c);\n    add('setup', 'GRANT USAGE ON WAREHOUSE ' + WH + ' TO ROLE ' + R);\n    add('setup', 'GRANT USAGE ON DATABASE ' + DB + ' TO ROLE ' + R);\n    add('setup', 'GRANT USAGE ON ALL SCHEMAS IN DATABASE ' + DB + ' TO ROLE ' + R);\n    add('setup', 'GRANT USAGE ON FUTURE SCHEMAS IN DATABASE ' + DB + ' TO ROLE ' + R);\n    add('setup', 'GRANT SELECT ON ALL TABLES IN DATABASE ' + DB + ' TO ROLE ' + R);\n    add('setup', 'GRANT SELECT ON FUTURE TABLES IN DATABASE ' + DB + ' TO ROLE ' + R);\n    add('setup', 'GRANT SELECT ON ALL VIEWS IN DATABASE ' + DB + ' TO ROLE ' + R);\n    add('setup', 'GRANT SELECT ON FUTURE VIEWS IN DATABASE ' + DB + ' TO ROLE ' + R);\n    add('setup', 'GRANT CREATE SCHEMA ON DATABASE ' + DB + ' TO ROLE ' + E);\n    add('setup', 'GRANT CREATE TABLE, CREATE VIEW ON ALL SCHEMAS IN DATABASE ' + DB + ' TO ROLE ' + E);\n    add('setup', 'GRANT CREATE TABLE, CREATE VIEW ON FUTURE SCHEMAS IN DATABASE ' + DB + ' TO ROLE ' + E);\n    add('setup', 'GRANT OWNERSHIP ON DATABASE ' + DB + ' TO ROLE ' + O + ' COPY CURRENT GRANTS');\n    add('setup', 'GRANT OWNERSHIP ON WAREHOUSE ' + WH + ' TO ROLE ' + O + ' COPY CURRENT GRANTS');\n  }\n  const map = parse(t.MAP_JSON);\n  const desired = new Map();\n  const users = new Map();\n  if (active) {\n    for (const m of parse(t.MEMBERS_JSON)) {\n      if (!m || !m.email) continue;\n      const email = String(m.email).toLowerCase();\n      const user = email.toUpperCase();\n      for (const a of map.filter(x => x.member === m.role)) {\n        const role = tierRole[a.tier];\n        if (!role) continue;\n        desired.set(role + '|' + user, { role, user, email, tier: a.tier });\n        const u = users.get(user);\n        if (!u || rank[a.tier] > rank[u.tier]) users.set(user, { email, tier: a.tier, role });\n      }\n    }\n  }\n  for (const [user, u] of users) {\n    add('user', 'CREATE USER IF NOT EXISTS ' + uq(user) + ' LOGIN_NAME = ' + sq(u.email) + ' EMAIL = ' + sq(u.email) + ' DISPLAY_NAME = ' + sq(displayName(u.email)) + ' TYPE = PERSON DEFAULT_ROLE = ' + u.role + ' DEFAULT_WAREHOUSE = ' + WH + ' DEFAULT_NAMESPACE = ' + DB + \" COMMENT = 'Minerva team member (SSO login by email; managed by n8n)'\", { user, email: u.email });\n    add('user', 'ALTER USER ' + uq(user) + ' SET DISABLED = FALSE', { user, email: u.email });\n    add('user', 'ALTER USER ' + uq(user) + ' SET AUTHENTICATION POLICY ' + POLICY, { user, email: u.email });\n  }\n  for (const d of desired.values()) add('grant', 'GRANT ROLE ' + d.role + ' TO USER ' + uq(d.user), d);\n  for (const c of parse(t.CURRENT_JSON)) {\n    if (!c || desired.has(c.role + '|' + c.user)) continue;\n    add('revoke', 'REVOKE ROLE ' + c.role + ' FROM USER ' + uq(c.user), { role: c.role, user: c.user, email: String(c.user).toLowerCase(), tier: '' });\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "95063db3-9cf3-44ec-8ee6-f9bc814d1c5d",
+      "name": "Execute Plan",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "449dba70-2256-4312-ae47-8e33e7ff512d",
+      "name": "Record Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const planned = $('Plan Access').all().map(i => i.json);\nconst results = $input.all().map(i => i.json);\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst out = [];\nconst add = sql => out.push({ json: { sql } });\nconst teams = {};\nplanned.forEach((p, i) => {\n  const r = results[i] || {};\n  const err = r.error ? String(r.error.message || r.error.description || r.error) : '';\n  const s = teams[p.teamId] = teams[p.teamId] || { teamName: p.teamName, requestId: p.requestId, usersReady: [], granted: [], pending: [], revoked: [], setupErrors: [] };\n  if (p.kind === 'setup' || p.kind === 'user') {\n    if (err && !/already/i.test(err)) s.setupErrors.push({ sql: p.sql.slice(0, 200), error: err.slice(0, 300) });\n    else if (p.kind === 'user' && /^CREATE USER/.test(p.sql)) s.usersReady.push(p.email);\n    return;\n  }\n  if (p.kind === 'grant') {\n    const status = err ? 'PENDING_USER' : 'GRANTED';\n    (err ? s.pending : s.granted).push(p.email + ' -> ' + p.role);\n    add('MERGE INTO ' + T + \"ACCESS_GRANT t USING (SELECT '\" + esc(p.teamId) + \"' AS TEAM_ID, '\" + esc(p.role) + \"' AS SNOWFLAKE_ROLE, '\" + esc(p.user) + \"' AS USER_NAME) s ON t.TEAM_ID = s.TEAM_ID AND t.SNOWFLAKE_ROLE = s.SNOWFLAKE_ROLE AND t.USER_NAME = s.USER_NAME WHEN MATCHED THEN UPDATE SET t.STATUS = '\" + status + \"', t.IS_ACTIVE = TRUE, t.ACCESS_TIER = '\" + esc(p.tier) + \"', t.LAST_ERROR = '\" + esc(err.slice(0, 1900)) + \"', t.REQUEST_ID = '\" + esc(p.requestId) + \"', t.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (TEAM_ID, SNOWFLAKE_ROLE, USER_NAME, EMAIL, ACCESS_TIER, STATUS, IS_ACTIVE, LAST_ERROR, REQUEST_ID) VALUES (s.TEAM_ID, s.SNOWFLAKE_ROLE, s.USER_NAME, '\" + esc(p.email) + \"', '\" + esc(p.tier) + \"', '\" + status + \"', TRUE, '\" + esc(err.slice(0, 1900)) + \"', '\" + esc(p.requestId) + \"')\");\n    return;\n  }\n  s.revoked.push(p.email + ' -> ' + p.role);\n  add('UPDATE ' + T + \"ACCESS_GRANT SET IS_ACTIVE = FALSE, STATUS = 'REVOKED', LAST_ERROR = '\" + esc(err.slice(0, 1900)) + \"', UPDATED_AT = CURRENT_TIMESTAMP() WHERE TEAM_ID = '\" + esc(p.teamId) + \"' AND SNOWFLAKE_ROLE = '\" + esc(p.role) + \"' AND USER_NAME = '\" + esc(p.user) + \"'\");\n});\nObject.keys(teams).forEach(id => {\n  const s = teams[id];\n  const rid = s.requestId ? \"'\" + esc(s.requestId) + \"'\" : 'NULL';\n  add('INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(id) + \"', \" + rid + \", 'ACCESS_PROVISIONED', 'access-provisioner', PARSE_JSON('\" + esc(JSON.stringify(s)) + \"'), 'AGENT'\");\n});\nreturn out;"
+      }
+    },
+    {
+      "id": "725d2146-77a6-4107-9698-2fa42071b454",
+      "name": "Save Access Log",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "275b7c6f-c85d-4dfb-a816-b454569d0bcf",
+      "name": "Provision All Teams",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8c8bba19-8275-434d-b380-e47ad613c02a",
+      "name": "List Teams",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT TEAM_ID AS \"teamId\", '' AS \"teamName\", '' AS \"requestId\" FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "341d8771-af05-47e8-a91e-c4959d1cd4b5",
+      "name": "Okta People",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const seen = new Set();\nconst out = [];\nfor (const i of $('Plan Access').all()) {\n  const p = i.json;\n  if (p.kind !== 'user' || !p.email || seen.has(p.email)) continue;\n  seen.add(p.email);\n  out.push({ json: { email: p.email, teamName: p.teamName } });\n}\nreturn out;",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "9ad6e70d-0789-48c1-8c03-9e11f30fddfa",
+      "name": "Provision Okta",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1780,
+        0
+      ],
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Okta Provisioner",
+          "mode": "id",
+          "value": "9abeUESprcj8grJB"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "email",
+              "id": "email",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamName",
+              "id": "teamName",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "email": "={{ $json.email }}",
+            "teamName": "={{ $json.teamName }}"
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Called by Team Setup": {
+      "main": [
+        [
+          {
+            "node": "Load Access Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Access Inputs": {
+      "main": [
+        [
+          {
+            "node": "Plan Access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Access": {
+      "main": [
+        [
+          {
+            "node": "Execute Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Plan": {
+      "main": [
+        [
+          {
+            "node": "Record Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Results": {
+      "main": [
+        [
+          {
+            "node": "Save Access Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provision All Teams": {
+      "main": [
+        [
+          {
+            "node": "List Teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Teams": {
+      "main": [
+        [
+          {
+            "node": "Load Access Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Access Log": {
+      "main": [
+        [
+          {
+            "node": "Okta People",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Okta People": {
+      "main": [
+        [
+          {
+            "node": "Provision Okta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

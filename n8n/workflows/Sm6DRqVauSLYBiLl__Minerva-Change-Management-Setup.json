@@ -1,0 +1,94 @@
+{
+  "id": "Sm6DRqVauSLYBiLl",
+  "name": "Minerva – Change Management Setup",
+  "description": null,
+  "active": false,
+  "activeVersionId": null,
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "6e0f5567-3c9c-4423-bb2f-27ccab9795bf",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fc600d5c-7b28-4cbb-ae32-e2e9633350e7",
+      "name": "Change Mgmt SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nreturn [\n\"CREATE SEQUENCE IF NOT EXISTS \" + T + \"CHG_SEQ START = 1001 INCREMENT = 1\",\n\"CREATE TABLE IF NOT EXISTS \" + T + \"CHANGE_REQUEST (CHANGE_SEQ NUMBER DEFAULT \" + T + \"CHG_SEQ.NEXTVAL, CHANGE_ID VARCHAR(36) NOT NULL DEFAULT UUID_STRING() PRIMARY KEY, CHANGE_TYPE VARCHAR(20), STATE VARCHAR(30), CLOSE_CODE VARCHAR(30), RISK VARCHAR(10), SHORT_DESCRIPTION VARCHAR(500), CI_TYPE VARCHAR(20), CI_ID VARCHAR(36), CI_NAME VARCHAR(300), TEAM_ID VARCHAR(36), FROM_ENV VARCHAR(10), TO_ENV VARCHAR(10), REQUESTED_BY VARCHAR(320), APPROVED_BY VARCHAR(320), APPROVAL_SOURCE VARCHAR(50), GATE_IDS VARCHAR(2000), IMPLEMENTED_BY VARCHAR(100) DEFAULT 'N8N_SVC (Environment Promoter)', PLANNED_START TIMESTAMP_TZ, ACTUAL_START TIMESTAMP_TZ, ACTUAL_END TIMESTAMP_TZ, VALIDATION VARIANT, EVIDENCE VARIANT, CREATED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP(), CLOSED_AT TIMESTAMP_TZ)\",\n\"CREATE TABLE IF NOT EXISTS \" + T + \"ACCESS_GRANT_LOG (GRANT_ID VARCHAR(36) NOT NULL DEFAULT UUID_STRING() PRIMARY KEY, MEMBER_EMAIL VARCHAR(320), SNOWFLAKE_ROLE VARCHAR(300), TEAM_ID VARCHAR(36), ENV VARCHAR(10), ACCESS_LEVEL VARCHAR(20), JUSTIFICATION VARCHAR(1000), APPROVED_BY VARCHAR(320), APPROVAL_SOURCE VARCHAR(50), CHANGE_ID VARCHAR(36), STATUS VARCHAR(20), ERROR VARCHAR(1000), GRANTED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP(), EXPIRES_AT TIMESTAMP_TZ, REVOKED_AT TIMESTAMP_TZ, REVOKED_BY VARCHAR(320))\",\n\"CREATE OR REPLACE VIEW \" + T + \"V_CHANGE_LIST AS SELECT 'CHG' || LPAD(c.CHANGE_SEQ::STRING, 7, '0') AS CHANGE_NUMBER, c.CHANGE_TYPE, c.STATE, c.CLOSE_CODE, c.RISK, c.SHORT_DESCRIPTION, t.TEAM_NAME, c.CI_TYPE, c.CI_NAME, c.FROM_ENV, c.TO_ENV, c.REQUESTED_BY, c.APPROVED_BY, c.APPROVAL_SOURCE, c.PLANNED_START, c.ACTUAL_START, c.ACTUAL_END, DATEDIFF('second', c.ACTUAL_START, c.ACTUAL_END) AS IMPLEMENT_SECONDS, (SELECT ARRAY_AGG(a.DETAILS) FROM \" + T + \"AUDIT_EVENT a WHERE a.TEAM_ID = c.TEAM_ID AND a.DETAILS::STRING ILIKE '%github.com%' AND a.CREATED_AT <= c.ACTUAL_END) AS GIT_EVIDENCE, (SELECT COUNT(*) FROM \" + T + \"ACCESS_GRANT_LOG g WHERE g.CHANGE_ID = c.CHANGE_ID) AS GRANTS_APPLIED, c.VALIDATION, c.EVIDENCE, c.CHANGE_ID FROM \" + T + \"CHANGE_REQUEST c LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = c.TEAM_ID\",\n\"CREATE OR REPLACE VIEW \" + T + \"V_ACCESS_GRANTS_ACTIVE AS SELECT g.MEMBER_EMAIL, g.SNOWFLAKE_ROLE, g.ACCESS_LEVEL, t.TEAM_NAME, g.ENV, g.APPROVED_BY, g.APPROVAL_SOURCE, 'CHG' || LPAD(c.CHANGE_SEQ::STRING, 7, '0') AS CHANGE_NUMBER, g.GRANTED_AT, g.EXPIRES_AT FROM \" + T + \"ACCESS_GRANT_LOG g LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = g.TEAM_ID LEFT JOIN \" + T + \"CHANGE_REQUEST c ON c.CHANGE_ID = g.CHANGE_ID WHERE g.STATUS = 'GRANTED' AND g.REVOKED_AT IS NULL AND (g.EXPIRES_AT IS NULL OR g.EXPIRES_AT > CURRENT_TIMESTAMP())\",\n\"CREATE OR REPLACE VIEW \" + T + \"V_TRIAL_SHOWCASE AS SELECT 'PROMOTION' AS KIND, e.EVENT_AT AS AT_TIME, t.TEAM_NAME, e.OBJECT_NAME AS ITEM, e.FROM_ENV || ' -> ' || e.TO_ENV || ' ' || e.EVENT_TYPE AS WHAT, e.APPROVER_EMAIL AS WHO FROM \" + T + \"PROMOTION_EVENT e LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = e.TEAM_ID UNION ALL SELECT 'DECISION', g.DECIDED_AT, t.TEAM_NAME, g.OBJECT_NAME, g.GATE_TYPE || ' ' || g.DECISION, g.APPROVER_EMAIL FROM \" + T + \"PROMOTION_GATE g LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = g.TEAM_ID UNION ALL SELECT 'EMAIL', n.SENT_AT, t.TEAM_NAME, n.SUBJECT, n.STATUS || ' to ' || n.SENT_TO, n.INTENDED_RECIPIENTS FROM \" + T + \"NOTIFICATION_LOG n LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = n.TEAM_ID UNION ALL SELECT 'CHANGE', c.ACTUAL_END, c.TEAM_NAME, c.CHANGE_NUMBER || ' ' || c.CI_NAME, c.CHANGE_TYPE || ' ' || c.STATE || ' (' || COALESCE(c.CLOSE_CODE, '') || ', ' || c.IMPLEMENT_SECONDS || 's)', c.APPROVED_BY FROM \" + T + \"V_CHANGE_LIST c UNION ALL SELECT 'ACCESS', g.GRANTED_AT, t.TEAM_NAME, g.MEMBER_EMAIL, g.STATUS || ' ' || g.SNOWFLAKE_ROLE, g.APPROVED_BY FROM \" + T + \"ACCESS_GRANT_LOG g LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = g.TEAM_ID\"\n].map(sql => ({ json: { sql } }));"
+      }
+    },
+    {
+      "id": "2c838664-ac15-49f7-a90d-001df90e2455",
+      "name": "Run",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Change Mgmt SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Change Mgmt SQL": {
+      "main": [
+        [
+          {
+            "node": "Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

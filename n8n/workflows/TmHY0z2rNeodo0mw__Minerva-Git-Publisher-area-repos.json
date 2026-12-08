@@ -1,0 +1,955 @@
+{
+  "id": "TmHY0z2rNeodo0mw",
+  "name": "Minerva – Git Publisher (area repos)",
+  "description": "Publishes a team (and optionally one data product) from Snowflake to its area repo as an auto-merging agent PR; maintains CODEOWNERS and the team's GitHub team.",
+  "active": true,
+  "activeVersionId": "e4c24f75-5725-4eb2-ad93-060d6fb29f38",
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "d2599996-bf77-47e5-a88a-a22e50211370",
+      "name": "Called by Team Setup",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "teamId",
+              "type": "string"
+            },
+            {
+              "name": "requestId",
+              "type": "string"
+            },
+            {
+              "name": "productId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "122fa68a-8bec-463e-8af8-7eeddf548397",
+      "name": "Load Team Snapshot",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP, t.PURPOSE, a.AREA_NAME, COALESCE(t.REPO_NAME, a.REPO_NAME) AS REPO_NAME, COALESCE(t.GITHUB_TEAM_SLUG, LOWER(REPLACE(t.TEAM_NAME, '_', '-'))) AS TEAM_SLUG, '{{ $json.requestId }}' AS REQUEST_ID, '{{ $json.productId || '' }}' AS PRODUCT_ID, (SELECT r.REQUEST_TYPE FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_REQUEST r WHERE r.REQUEST_ID = '{{ $json.requestId }}') AS REQUEST_TYPE, (SELECT TO_JSON(r.PAYLOAD:agent) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_REQUEST r WHERE r.REQUEST_ID = '{{ $json.requestId }}') AS AGENT_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE, 'gh', m.GITHUB_USERNAME)) WITHIN GROUP (ORDER BY m.ROLE, m.EMAIL)) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.TEAM_ID = t.TEAM_ID AND m.IS_ACTIVE) AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('id', p.PRODUCT_ID, 'name', COALESCE(p.SHORT_NAME, SPLIT_PART(p.PRODUCT_NAME, '__', 2)), 'full', p.PRODUCT_NAME, 'display', p.DISPLAY_NAME, 'description', p.DESCRIPTION, 'purpose', p.BUSINESS_PURPOSE, 'owner', p.PRODUCT_OWNER, 'classification', p.CLASSIFICATION, 'domain', p.DOMAIN, 'sources', p.SOURCE_SYSTEMS, 'outputs', p.OUTPUT_PORTS, 'sla', p.REFRESH_SLA, 'consumers', p.CONSUMERS, 'status', p.STATUS, 'approval', p.APPROVAL_STATUS, 'approvedBy', p.APPROVED_BY, 'approvedAt', TO_VARCHAR(p.APPROVED_AT), 'note', p.APPROVAL_NOTE, 'schema', p.SCHEMA_NAME)) WITHIN GROUP (ORDER BY p.PRODUCT_NAME)) FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p WHERE p.TEAM_ID = t.TEAM_ID AND p.IS_ACTIVE) AS PRODUCTS_JSON FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t JOIN MINERVA_AGENTIC.TEAM_SETUP.REF_AREA a ON a.AREA_CODE = t.AREA_CODE WHERE t.TEAM_ID = '{{ $json.teamId }}'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "48238b23-637b-45ec-9735-06ec6e11d7e6",
+      "name": "Backfill Unpublished Teams",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "2210e18e-edc9-45f2-bde6-1ba7b8517455",
+      "name": "Find Unpublished Teams",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.TEAM_ID AS \"teamId\", r.REQUEST_ID AS \"requestId\", '' AS \"productId\" FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM_REQUEST r ON r.TEAM_ID = t.TEAM_ID WHERE t.IS_ACTIVE AND (t.LAST_COMMIT_SHA IS NULL OR t.LAST_PR_URL NOT LIKE '%/minerva-' || LOWER(t.AREA_CODE) || '/%') AND r.REQUEST_TYPE NOT LIKE 'PRODUCT%' QUALIFY ROW_NUMBER() OVER (PARTITION BY t.TEAM_ID ORDER BY r.SUBMITTED_AT DESC) = 1"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "1cc3a1bb-dd4d-4b52-93a9-78e6a53ec3b4",
+      "name": "Build Files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const r = $json;\nconst parse = v => { if (!v) return null; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return null; } };\nconst rows = parse(r.MEMBERS_JSON) || [];\nconst products = (parse(r.PRODUCTS_JSON) || []).filter(p => p && p.id);\nconst agent = parse(r.AGENT_JSON) || {};\nconst by = role => Array.from(new Set(rows.filter(m => m && m.role === role).map(m => m.email))).sort();\nconst gh = {};\nrows.forEach(m => { if (m && m.gh) gh[m.email] = m.gh; });\nconst team = { team_id: r.TEAM_ID, team_name: r.TEAM_NAME, area_code: r.AREA_CODE, subgroup: r.SUBGROUP, purpose: r.PURPOSE, request_id: r.REQUEST_ID, source: 'FORM',\n  members: { data_leader: by('DATA_LEADER')[0] || '', data_owner: by('DATA_OWNER')[0] || '', architect: by('ARCHITECT')[0] || '', data_engineers: by('DATA_ENGINEER'), data_consumers: by('DATA_CONSUMER'), data_analysts: by('DATA_ANALYST') } };\nif (Object.keys(gh).length) team.github_usernames = gh;\nconst lines = s => String(s || '').split(/\\r?\\n|,/).map(x => x.trim()).filter(Boolean);\nconst T = r.TEAM_NAME;\nconst base = 'teams/' + T + '/';\nconst files = [];\nconst add = (path, obj) => files.push({ path, content: typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2) + '\\n' });\nadd(base + 'team.json', team);\nconst m = team.members;\nconst people = (label, list) => '| ' + label + ' | ' + (list.length ? list.map(e => e + (gh[e] ? ' (@' + gh[e] + ')' : '')).join('<br>') : '—') + ' |';\nadd(base + 'README.md', '# ' + T + '\\n\\n' + r.PURPOSE + '\\n\\n> Generated by the Minerva Team Setup agent from Snowflake. Change the team through the form or a PR to `team.json`.\\n\\n| | |\\n|---|---|\\n| Area | ' + r.AREA_NAME + ' (`' + r.AREA_CODE + '`) |\\n| Subgroup | ' + r.SUBGROUP + ' |\\n| Snowflake | `' + T + '_DB`, `' + T + '_WH`, roles `' + T + '_READER` < `' + T + '_ENGINEER` < `' + T + '_OWNER` |\\n| GitHub team | `@Minerva-Agentic/' + r.TEAM_SLUG + '` |\\n| Team ID | `' + r.TEAM_ID + '` |\\n\\n## People\\n\\n| Role | Who |\\n|---|---|\\n' + [people('Data Leader', [m.data_leader].filter(Boolean)), people('Data Owner', [m.data_owner].filter(Boolean)), people('Architect', [m.architect].filter(Boolean)), people('Data Engineers', m.data_engineers), people('Data Consumers', m.data_consumers), people('Data Analysts', m.data_analysts)].join('\\n') + '\\n\\n## Data products\\n\\n' + (products.length ? '| Product | Classification | Status | Snowflake schema |\\n|---|---|---|---|\\n' + products.map(p => '| [' + p.display + '](products/' + p.name + '/) | ' + p.classification + ' | ' + p.status + ' | ' + (p.schema ? '`' + p.schema + '`' : '—') + ' |').join('\\n') + '\\n' : 'None yet.\\n'));\nlet product = null;\nif (r.PRODUCT_ID) {\n  const p = products.find(x => x.id === r.PRODUCT_ID);\n  if (!p) throw new Error('Product ' + r.PRODUCT_ID + ' is not an active product of ' + T);\n  if (['PENDING_APPROVAL', 'REJECTED'].includes(p.approval)) throw new Error('Product ' + p.full + ' is ' + p.approval + ' and cannot be published yet.');\n  product = p;\n  const pb = base + 'products/' + p.name + '/';\n  const doc = { product_id: p.id, product_name: p.name, full_name: p.full, team_name: T, display_name: p.display, description: p.description || p.display, business_purpose: p.purpose || '', owner: p.owner, classification: p.classification, domain: p.domain || '', source_systems: lines(p.sources), output_ports: lines(p.outputs), refresh_sla: p.sla || '', consumers: lines(p.consumers), status: p.status, approval: Object.assign({ status: p.approval }, p.approvedBy ? { approved_by: p.approvedBy, approved_at: p.approvedAt } : {}, p.note ? { note: p.note } : {}), snowflake: { database: T + '_DB', schema: p.name }, request_id: r.REQUEST_ID, source: 'FORM' };\n  add(pb + 'product.json', doc);\n  add(pb + 'README.md', '# ' + p.display + '\\n\\n' + (p.description || '') + '\\n\\n> Data product card generated by the Minerva Data Product agent. Change it through the form or a PR to `product.json`.\\n\\n| | |\\n|---|---|\\n| Full name | `' + p.full + '` |\\n| Owning team | [' + T + '](../../) |\\n| Owner | ' + p.owner + ' |\\n| Classification | ' + p.classification + (p.approvedBy ? ' (approved by ' + p.approvedBy + ')' : '') + ' |\\n| Domain | ' + (p.domain || '—') + ' |\\n| Snowflake | `' + T + '_DB.' + p.name + '` |\\n| Refresh / SLA | ' + (p.sla || '—') + ' |\\n\\n## Business purpose\\n\\n' + (p.purpose || '—') + '\\n\\n## Inputs\\n\\n' + (lines(p.sources).map(x => '- ' + x).join('\\n') || '—') + '\\n\\n## Output ports\\n\\n' + (lines(p.outputs).map(x => '- ' + x).join('\\n') || '—') + '\\n\\n## Consumers\\n\\n' + (lines(p.consumers).map(x => '- ' + x).join('\\n') || '—') + '\\n\\n## Code\\n\\nPut the dbt models or SQL for this product in `models/`.\\n');\n  add(pb + 'models/.gitkeep', '');\n}\nconst branch = 'agent/' + r.REQUEST_ID;\nconst verb = product ? 'Register data product ' + product.full : (r.REQUEST_TYPE === 'NEW' ? 'Create team ' + T : (r.REQUEST_TYPE === 'APPEND' ? 'Add members to team ' + T : 'Update team ' + T));\nconst message = verb + '\\n\\nRequest-Id: ' + r.REQUEST_ID + '\\nTeam-Id: ' + r.TEAM_ID + (product ? '\\nProduct-Id: ' + product.id : '') + '\\nSource: n8n ' + (product ? 'Data Product' : 'Team Setup') + ' agent';\nconst conf = agent.confidence != null ? Math.round(Number(agent.confidence) * 100) + '%' : 'n/a';\nconst body = '## ' + verb + '\\n\\nOpened by the **' + (product ? 'Data Product' : 'Team Setup') + ' agent**. It merges itself once `validate-minerva` passes. `@Minerva-Agentic/' + r.TEAM_SLUG + '` owns this folder (CODEOWNERS).\\n\\n| Field | Value |\\n|---|---|\\n| Request ID | `' + r.REQUEST_ID + '` |\\n| Team | `' + T + '` (`' + r.TEAM_ID + '`) |\\n' + (product ? '| Product | `' + product.full + '` (' + product.classification + ', approval ' + product.approval + (product.approvedBy ? ' by ' + product.approvedBy : '') + ') |\\n| Snowflake schema | `' + (product.schema || T + '_DB.' + product.name) + '` |\\n' : '| Request type | ' + (r.REQUEST_TYPE || 'n/a') + ' |\\n') + '| Agent decision | ' + (agent.decision || 'n/a') + ' (' + conf + ') |\\n| Agent reasoning | ' + String(agent.reasoning || 'n/a').replace(/\\|/g, '/').replace(/\\n/g, ' ') + ' |\\n\\nSnowflake: `MINERVA_AGENTIC.TEAM_SETUP.V_TEAM_LINEAGE` where `REQUEST_ID = \\'' + r.REQUEST_ID + '\\'`';\nreturn { json: { teamId: r.TEAM_ID, teamName: T, requestId: r.REQUEST_ID, productId: product ? product.id : '', productPath: product ? base + 'products/' + product.name + '/' : '', repo: r.REPO_NAME, slug: r.TEAM_SLUG, areaName: r.AREA_NAME, branch, message, title: verb, body, files: JSON.stringify(files), githubUsers: JSON.stringify(Object.values(gh)) } };"
+      }
+    },
+    {
+      "id": "28ca2280-ac7e-4cd2-8e9b-219e6c78fb78",
+      "name": "Get Main Ref",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/git/ref/heads/main",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "1dc39f59-464e-49b0-86b3-5668354ba653",
+      "name": "Get CODEOWNERS",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/contents/CODEOWNERS?ref={{ $json.body.object.sha }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "91aab511-04f7-498a-882a-0e2cbcb06f1b",
+      "name": "Build Tree",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const f = $('Build Files').item.json;\nconst baseSha = $('Get Main Ref').item.json.body.object.sha;\nconst files = JSON.parse(f.files);\nconst cur = $json.body && $json.body.content ? Buffer.from($json.body.content, 'base64').toString('utf8') : '# Each team folder is owned by its GitHub team. Managed by the Minerva Git Publisher.\\n';\nconst line = '/teams/' + f.teamName + '/ @Minerva-Agentic/' + f.slug;\nif (!cur.split('\\n').some(l => l.trim().split(/\\s+/)[0] === '/teams/' + f.teamName + '/')) files.push({ path: 'CODEOWNERS', content: cur.replace(/\\n*$/, '\\n') + line + '\\n' });\nreturn { json: { baseSha, payload: JSON.stringify({ base_tree: baseSha, tree: files.map(x => ({ path: x.path, mode: '100644', type: 'blob', content: x.content })) }) } };"
+      }
+    },
+    {
+      "id": "16955683-995b-4548-975c-bc45b0291b21",
+      "name": "Create Tree",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/git/trees",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.payload }}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "7041bcbc-9d45-43f8-a272-b150bdef9661",
+      "name": "Create Commit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1792,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/git/commits",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ message: $('Build Files').item.json.message, tree: $json.body.sha, parents: [$('Build Tree').item.json.baseSha] }) }}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "9fefa3a0-03bf-419b-9874-67ee35895f24",
+      "name": "Create Branch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/git/refs",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ ref: 'refs/heads/' + $('Build Files').item.json.branch, sha: $json.body.sha }) }}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "fd7b67de-3ab5-4454-b931-19c8a5eb7877",
+      "name": "Point Branch At Commit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        96
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/git/refs/heads/{{ $('Build Files').item.json.branch }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ sha: $('Create Commit').item.json.body.sha, force: true }) }}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "8525792a-f64c-4f31-a9f4-29294ebd2bc0",
+      "name": "Open Pull Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2464,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/pulls",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ title: $('Build Files').item.json.title, head: $('Build Files').item.json.branch, base: 'main', body: $('Build Files').item.json.body }) }}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "8251a7e4-882d-40a7-b87a-f7aa19139034",
+      "name": "PR Info",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const f = $('Build Files').item.json;\nlet pr = $json.body || {};\nif (!pr.number && pr.errors) pr = { number: null, html_url: null, error: JSON.stringify(pr.errors) };\nif (!pr.number) throw new Error('Could not open the PR in ' + f.repo + ': ' + JSON.stringify($json.body).slice(0, 500));\nreturn { json: { number: pr.number, url: pr.html_url } };"
+      }
+    },
+    {
+      "id": "fb46b24c-b329-401b-8c44-4125580f8b45",
+      "name": "Label agent-created",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2912,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}/issues/{{ $json.number }}/labels",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"labels\": [\"agent-created\"]}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "782e74a6-54ba-435a-a10b-3241568d624d",
+      "name": "Record PR in Snowflake",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        3136,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE MINERVA_AGENTIC.TEAM_SETUP.TEAM_REQUEST SET GIT_PR_NUMBER = {{ $('PR Info').item.json.number }}, GIT_PR_URL = '{{ $('PR Info').item.json.url }}', GIT_BRANCH = '{{ $('Build Files').item.json.branch }}', STATUS = 'PR_OPEN', UPDATED_AT = CURRENT_TIMESTAMP() WHERE REQUEST_ID = '{{ $('Build Files').item.json.requestId }}'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "acc7253d-a3b9-4d18-b9ce-f61980c4c973",
+      "name": "Record Product Path",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        3360,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT SET REPO_PATH = '{{ $('Build Files').item.json.repo }}/{{ $('Build Files').item.json.productPath }}', LAST_PR_URL = '{{ $('PR Info').item.json.url }}', UPDATED_AT = CURRENT_TIMESTAMP() WHERE PRODUCT_ID = '{{ $('Build Files').item.json.productId }}'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "e510bdfb-0863-434a-b876-e50e3e518ed6",
+      "name": "Create GitHub Team",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3584,
+        96
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/orgs/Minerva-Agentic/teams",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ name: $('Build Files').item.json.slug, description: 'Minerva team ' + $('Build Files').item.json.teamName + ' (' + $('Build Files').item.json.areaName + '). Managed by the Minerva Git Publisher.', privacy: 'closed' }) }}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "cc13a38b-a319-4b69-b542-c52e46deca6d",
+      "name": "Grant Team Repo Access",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3808,
+        96
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.github.com/orgs/Minerva-Agentic/teams/{{ $('Build Files').item.json.slug }}/repos/Minerva-Agentic/{{ $('Build Files').item.json.repo }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "{\"permission\": \"push\"}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "e98820f4-075f-47cd-ba23-503ec32ace63",
+      "name": "Get Org Members",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4032,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/orgs/Minerva-Agentic/members?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "1e4e1b1d-a301-4e9c-a377-b94ca8a3300b",
+      "name": "Get Team Members",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4256,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/orgs/Minerva-Agentic/teams/{{ $('Build Files').item.json.slug }}/members?per_page=100",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "7061d691-0556-4410-8896-72d8b98de8be",
+      "name": "Plan Team Membership",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4480,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const f = $('Build Files').first().json;\nconst wanted = JSON.parse(f.githubUsers || '[]').map(u => u.toLowerCase());\nconst org = ($('Get Org Members').first().json.body || []).map(u => String(u.login).toLowerCase());\nconst cur = (Array.isArray($input.first().json.body) ? $input.first().json.body : []).map(u => String(u.login).toLowerCase());\nconst add = wanted.filter(u => org.includes(u) && !cur.includes(u));\nconst notInOrg = wanted.filter(u => !org.includes(u));\nconst remove = cur.filter(u => !wanted.includes(u));\nconst ops = add.map(u => ({ method: 'PUT', user: u })).concat(remove.map(u => ({ method: 'DELETE', user: u })));\nconst summary = { team: f.slug, added: add, removed: remove, notInOrg, note: notInOrg.length ? 'Not added: not yet members of Minerva-Agentic. Adding them would send a GitHub invitation email, so an org admin must invite them first.' : '' };\nconst base = { slug: f.slug, teamId: f.teamId, requestId: f.requestId, summary: JSON.stringify(summary) };\nreturn (ops.length ? ops : [{ method: 'NONE', user: '' }]).map(o => ({ json: Object.assign({}, base, o) }));"
+      }
+    },
+    {
+      "id": "97f4039a-a5b2-4f0e-a403-8e4f31ef4b9e",
+      "name": "Membership Change?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4704,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.method }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              },
+              "rightValue": "NONE"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "6e8fef37-aca7-4a7b-9c2b-b9dad9e67b76",
+      "name": "Apply Membership",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4928,
+        32
+      ],
+      "parameters": {
+        "method": "={{ $json.method }}",
+        "url": "=https://api.github.com/orgs/Minerva-Agentic/teams/{{ $json.slug }}/memberships/{{ $json.user }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.method === 'PUT' ? JSON.stringify({ role: 'member' }) : '{}' }}"
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "c68d3972-23a9-4ca6-a81f-08d47126b5a6",
+      "name": "Audit GitHub Team",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        5152,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO MINERVA_AGENTIC.TEAM_SETUP.AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '{{ $('Plan Team Membership').first().json.teamId }}', '{{ $('Plan Team Membership').first().json.requestId }}', 'GITHUB_TEAM_SYNCED', 'git-publisher', PARSE_JSON('{{ $('Plan Team Membership').first().json.summary.replace(/'/g, \"''\") }}'), 'AGENT'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Called by Team Setup": {
+      "main": [
+        [
+          {
+            "node": "Load Team Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Team Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Build Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backfill Unpublished Teams": {
+      "main": [
+        [
+          {
+            "node": "Find Unpublished Teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Unpublished Teams": {
+      "main": [
+        [
+          {
+            "node": "Load Team Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Files": {
+      "main": [
+        [
+          {
+            "node": "Get Main Ref",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Main Ref": {
+      "main": [
+        [
+          {
+            "node": "Get CODEOWNERS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get CODEOWNERS": {
+      "main": [
+        [
+          {
+            "node": "Build Tree",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Tree": {
+      "main": [
+        [
+          {
+            "node": "Create Tree",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Tree": {
+      "main": [
+        [
+          {
+            "node": "Create Commit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Commit": {
+      "main": [
+        [
+          {
+            "node": "Create Branch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Branch": {
+      "main": [
+        [
+          {
+            "node": "Point Branch At Commit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Point Branch At Commit": {
+      "main": [
+        [
+          {
+            "node": "Open Pull Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open Pull Request": {
+      "main": [
+        [
+          {
+            "node": "PR Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PR Info": {
+      "main": [
+        [
+          {
+            "node": "Label agent-created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Label agent-created": {
+      "main": [
+        [
+          {
+            "node": "Record PR in Snowflake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record PR in Snowflake": {
+      "main": [
+        [
+          {
+            "node": "Record Product Path",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Product Path": {
+      "main": [
+        [
+          {
+            "node": "Create GitHub Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create GitHub Team": {
+      "main": [
+        [
+          {
+            "node": "Grant Team Repo Access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grant Team Repo Access": {
+      "main": [
+        [
+          {
+            "node": "Get Org Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Org Members": {
+      "main": [
+        [
+          {
+            "node": "Get Team Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Team Members": {
+      "main": [
+        [
+          {
+            "node": "Plan Team Membership",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Team Membership": {
+      "main": [
+        [
+          {
+            "node": "Membership Change?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Membership Change?": {
+      "main": [
+        [
+          {
+            "node": "Apply Membership",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit GitHub Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Membership": {
+      "main": [
+        [
+          {
+            "node": "Audit GitHub Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

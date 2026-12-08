@@ -1,0 +1,2173 @@
+{
+  "id": "xcqiTr7S0PgYhIdf",
+  "name": "Minerva – Team Setup Form",
+  "description": "Minerva Team Setup intake form: create or update a data team and persist to Snowflake.",
+  "active": false,
+  "activeVersionId": null,
+  "isArchived": false,
+  "versionCounter": 10,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "256d64bb-8dd1-4d1a-baaa-5a8233351ace",
+      "name": "Team Request Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        128
+      ],
+      "parameters": {
+        "formTitle": "Minerva Data Team Setup",
+        "formDescription": "Create a new data team or update an existing one.",
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "html",
+              "html": "<p>Click <strong>Start</strong> to begin. You will choose your corporate area and subgroup, then list your team roles.</p>"
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Start",
+          "path": "minerva-team-setup"
+        }
+      },
+      "webhookId": "96e2902e-3b69-4483-88f4-fd565d11af47"
+    },
+    {
+      "id": "a0b4df82-9a91-4adc-9e4e-9285d3606e5f",
+      "name": "Count Teams",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        128
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS TEAM_COUNT FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE IS_ACTIVE"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b052d0a2-5842-48a0-9e1c-76bbba053358",
+      "name": "Any Teams Exist?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Number($json.TEAM_COUNT) }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "1a758f51-2e88-4a43-9afe-6956cebe0336",
+      "name": "Existing Team?",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        48
+      ],
+      "parameters": {
+        "operation": "page",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Do you have an existing team?",
+              "fieldName": "existing",
+              "fieldType": "radio",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Yes"
+                  },
+                  {
+                    "option": "No"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "formTitle": "Existing Team",
+          "buttonLabel": "Next"
+        }
+      },
+      "webhookId": "1ee1aabf-187a-4b14-bafb-664e5d9d5a98"
+    },
+    {
+      "id": "17fdbe0e-d1aa-49b9-b539-fb5e8b08b9e4",
+      "name": "Update Existing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        48
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.existing ?? $json['Do you have an existing team?'] }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "Yes"
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "9bc28531-c11c-4545-b852-758734c396f8",
+      "name": "Get Teams",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT TEAM_NAME FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE IS_ACTIVE ORDER BY TEAM_NAME"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "86236150-09db-429f-95e1-9c328e7a43d0",
+      "name": "Build Team Picker",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const names = $input.all().map(i => i.json.TEAM_NAME);\nconst fields = [{ fieldLabel: 'Select your team', fieldName: 'team', fieldType: 'dropdown', requiredField: true, fieldOptions: { values: names.map(n => ({ option: n })) } }];\nreturn [{ json: { pickerFields: JSON.stringify(fields) } }];"
+      }
+    },
+    {
+      "id": "c14377d6-937e-4fe7-b975-8cadb0b03dad",
+      "name": "Select Team",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.pickerFields }}",
+        "options": {
+          "formTitle": "Select Your Team",
+          "buttonLabel": "Next"
+        }
+      },
+      "webhookId": "1c9bab0f-eab3-4114-92c8-7ff36b1eae19"
+    },
+    {
+      "id": "8218bf67-4bd0-4e83-ac0f-80b8b852e1d9",
+      "name": "Load Team",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP, t.PURPOSE, COALESCE(LISTAGG(CASE WHEN m.ROLE = 'DATA_LEADER' THEN m.EMAIL END, ','), '') AS LEADER, COALESCE(LISTAGG(CASE WHEN m.ROLE = 'DATA_OWNER' THEN m.EMAIL END, ','), '') AS OWNER, COALESCE(LISTAGG(CASE WHEN m.ROLE = 'ARCHITECT' THEN m.EMAIL END, ','), '') AS ARCHITECT, COALESCE(LISTAGG(CASE WHEN m.ROLE = 'DATA_ENGINEER' THEN m.EMAIL END, ','), '') AS ENGINEERS, COALESCE(LISTAGG(CASE WHEN m.ROLE = 'DATA_CONSUMER' THEN m.EMAIL END, ','), '') AS CONSUMERS, COALESCE(LISTAGG(CASE WHEN m.ROLE = 'DATA_ANALYST' THEN m.EMAIL END, ','), '') AS ANALYSTS FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t LEFT JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m ON m.TEAM_ID = t.TEAM_ID AND m.IS_ACTIVE WHERE t.TEAM_NAME = '{{ $json.team ?? $json['Select your team'] }}' GROUP BY t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP, t.PURPOSE"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "f56de0a2-7ed6-4038-9c11-50a5d51db503",
+      "name": "Defaults (Existing Team)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const r = $('Load Team').first().json;\nconst areaNames = { FOOD: 'Food', SPEC: 'Specialized', AGT: 'Ag&Trade', CORP: 'Corporate Functions' };\nconst lines = v => String(v || '').split(',').filter(Boolean).join('\\n');\nreturn [{ json: { mode: 'UPDATE', teamId: r.TEAM_ID, currentTeamName: r.TEAM_NAME, area: areaNames[r.AREA_CODE] || '', subgroup: r.SUBGROUP || '', purpose: r.PURPOSE || '', leader: r.LEADER || '', owner: r.OWNER || '', architect: r.ARCHITECT || '', engineers: lines(r.ENGINEERS), consumers: lines(r.CONSUMERS), analysts: lines(r.ANALYSTS) } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "68fb51c4-f139-40c6-9103-feba569c8909",
+      "name": "Defaults (New Team)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        224
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return [{ json: { mode: 'NEW', teamId: '', currentTeamName: '', area: '', subgroup: '', purpose: '', leader: '', owner: '', architect: '', engineers: '', consumers: '', analysts: '' } }];"
+      }
+    },
+    {
+      "id": "41c41c1d-24e4-4d27-b3c6-1601a40ea2e0",
+      "name": "Build Identity Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const d = $input.first().json;\nconst areas = ['Food', 'Specialized', 'Ag&Trade', 'Corporate Functions'];\nconst intro = d.mode === 'UPDATE' ? '<p>Updating <strong>' + d.currentTeamName + '</strong>. Changing the area or subgroup renames the team.</p>' : '<p>Your team name is generated as <strong>[AREA]_[SUBGROUP]</strong>.</p>';\nconst fields = [\n  { fieldType: 'html', html: intro },\n  { fieldLabel: 'Corporate Area', fieldName: 'area', fieldType: 'dropdown', requiredField: true, defaultValue: d.area, fieldOptions: { values: areas.map(a => ({ option: a })) } },\n  { fieldLabel: 'Subgroup', fieldName: 'subgroup', fieldType: 'text', requiredField: true, defaultValue: d.subgroup, placeholder: 'e.g. Supply Chain Analytics' },\n  { fieldLabel: 'Team Purpose', fieldName: 'purpose', fieldType: 'textarea', requiredField: true, defaultValue: d.purpose, placeholder: '1-3 sentences on what this team does' }\n];\nreturn [{ json: Object.assign({}, d, { identityFields: JSON.stringify(fields) }) }];"
+      }
+    },
+    {
+      "id": "4f3f8004-179b-4c4e-bf31-eaf993bff5c7",
+      "name": "Team Identity",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2464,
+        128
+      ],
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.identityFields }}",
+        "options": {
+          "formTitle": "Team Identity",
+          "buttonLabel": "Next"
+        }
+      },
+      "webhookId": "81bbf99e-89fb-47ce-8d97-d0b4fbd5e0c3"
+    },
+    {
+      "id": "fd435f2f-2816-4edb-813c-a1fcc75d00b3",
+      "name": "Derive Team Name",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ctx = $('Build Identity Page').first().json;\nconst s = $('Team Identity').first().json;\nconst ag = $input.first().json.output || {};\nconst pick = (k, l) => String(s[k] ?? s[l] ?? '').trim();\nconst area = pick('area', 'Corporate Area');\nconst rawSubgroup = pick('subgroup', 'Subgroup');\nconst purpose = pick('purpose', 'Team Purpose');\nconst codes = { 'Food': 'FOOD', 'Specialized': 'SPEC', 'Ag&Trade': 'AGT', 'Corporate Functions': 'CORP' };\nconst areaCode = codes[area] || '';\nconst decision = ag.decision || 'CREATE_NEW';\nconst conf = Math.round(Number(ag.confidence || 0) * 100);\nlet mode = ctx.mode;\nlet teamId = ctx.teamId;\nlet subgroup = String(ag.canonicalSubgroup || rawSubgroup).trim() || rawSubgroup;\nlet note;\nif (mode === 'NEW' && decision === 'MATCH_EXISTING' && ag.matchedTeamId) {\n  mode = 'APPEND';\n  teamId = ag.matchedTeamId;\n  note = 'Your request matches the existing team <strong>' + ag.matchedTeamName + '</strong> (' + conf + '% confidence). People you enter below will be added to that team. Leave Leader, Owner or Architect blank to keep the current person.';\n} else if (mode === 'NEW') {\n  note = 'No existing team matched, so a new team will be created.';\n} else {\n  note = 'You are updating your existing team.';\n}\nconst subgroupNorm = subgroup.toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');\nconst teamName = (mode === 'APPEND' && ag.matchedTeamName) ? ag.matchedTeamName : areaCode + '_' + subgroupNorm;\nconst req = mode !== 'APPEND';\nconst single = mode === 'APPEND' ? 'Leave blank to keep current' : 'firstname_lastname@cargill.com';\nconst hint = 'One email per line, up to 15 per role. Format: firstname_lastname@cargill.com';\nconst fields = [\n  { fieldType: 'html', html: '<p>Team name: <strong>' + teamName + '</strong></p><p>Subgroup interpreted as <strong>' + subgroup + '</strong>' + (rawSubgroup !== subgroup ? ' (you entered: ' + rawSubgroup + ')' : '') + '.</p><p>' + note + '</p><p>All emails must use the format <strong>firstname_lastname@cargill.com</strong>.</p>' },\n  { fieldLabel: 'Data Leader', fieldName: 'leader', fieldType: 'email', requiredField: req, defaultValue: ctx.leader, placeholder: single },\n  { fieldLabel: 'Data Owner', fieldName: 'owner', fieldType: 'email', requiredField: req, defaultValue: ctx.owner, placeholder: single },\n  { fieldLabel: 'Architect', fieldName: 'architect', fieldType: 'email', requiredField: req, defaultValue: ctx.architect, placeholder: single },\n  { fieldLabel: 'Data Engineers', fieldName: 'engineers', fieldType: 'textarea', requiredField: false, defaultValue: ctx.engineers, placeholder: hint },\n  { fieldLabel: 'Data Consumers', fieldName: 'consumers', fieldType: 'textarea', requiredField: false, defaultValue: ctx.consumers, placeholder: hint },\n  { fieldLabel: 'Data Analysts', fieldName: 'analysts', fieldType: 'textarea', requiredField: false, defaultValue: ctx.analysts, placeholder: hint }\n];\nreturn [{ json: Object.assign({}, ctx, { mode, teamId, area, areaCode, rawSubgroup, subgroup, subgroupNorm, purpose, teamName, agent: { decision, confidence: ag.confidence, reasoning: ag.reasoning || '', matchedTeamName: ag.matchedTeamName || '', rawSubgroup, canonicalSubgroup: subgroup }, rolesFields: JSON.stringify(fields) }) }];"
+      }
+    },
+    {
+      "id": "95adc351-7ddc-4a6b-bf94-d7dfc15bdd69",
+      "name": "Team Roles",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2912,
+        128
+      ],
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.rolesFields }}",
+        "options": {
+          "formTitle": "Team Roles",
+          "buttonLabel": "Submit"
+        }
+      },
+      "webhookId": "569a7203-4d78-45dd-8295-b64ec5676db9"
+    },
+    {
+      "id": "74557131-df69-4286-87d8-71f263b53144",
+      "name": "Check Name Conflict",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        3136,
+        128
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT COUNT(*) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE TEAM_NAME = '{{ $('Derive Team Name').first().json.teamName }}' AND TEAM_ID <> '{{ $('Derive Team Name').first().json.teamId || 'NONE' }}') AS CONFLICTS, COUNT_IF(ROLE = 'DATA_ENGINEER') AS DATA_ENGINEER, COUNT_IF(ROLE = 'DATA_CONSUMER') AS DATA_CONSUMER, COUNT_IF(ROLE = 'DATA_ANALYST') AS DATA_ANALYST FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER WHERE TEAM_ID = '{{ $('Derive Team Name').first().json.teamId || 'NONE' }}' AND IS_ACTIVE"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "a73bb7ac-91dd-42a9-8747-beb1170fede2",
+      "name": "Validate Submission",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        128
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const ctx = $('Derive Team Name').first().json;\nconst s = $('Team Roles').first().json;\nconst row = $input.first().json;\nconst conflicts = Number(row.CONFLICTS || 0);\nconst mode = ctx.mode;\nconst pick = (k, l) => String(s[k] ?? s[l] ?? '').trim();\nconst re = /^[a-z]+(-[a-z]+)*_[a-z]+(-[a-z]+)*@cargill\\.com$/;\nconst fmt = 'is not in firstname_lastname@cargill.com format';\nconst toList = v => Array.from(new Set(String(v || '').split(/[\\n,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean)));\nconst errors = [];\nif (!ctx.areaCode) errors.push('Unknown corporate area.');\nif (!ctx.subgroupNorm) errors.push('Subgroup must contain letters or numbers.');\nif (ctx.teamName.length > 255) errors.push('Team name is too long.');\nif (conflicts > 0) errors.push('Team ' + ctx.teamName + ' already exists. Choose Yes for an existing team, or use a different subgroup.');\nconst members = [];\nconst replacedSingles = [];\nconst singles = [['DATA_LEADER', 'leader', 'Data Leader'], ['ARCHITECT', 'architect', 'Architect'], ['DATA_OWNER', 'owner', 'Data Owner']];\nfor (const [role, k, l] of singles) {\n  const v = pick(k, l).toLowerCase();\n  if (!v) { if (mode !== 'APPEND') errors.push(l + ' is required.'); }\n  else if (!re.test(v)) errors.push(l + ': ' + v + ' ' + fmt + '.');\n  else { members.push({ role, email: v }); replacedSingles.push(role); }\n}\nconst lists = [['DATA_ENGINEER', 'engineers', 'Data Engineers'], ['DATA_CONSUMER', 'consumers', 'Data Consumers'], ['DATA_ANALYST', 'analysts', 'Data Analysts']];\nfor (const [role, k, l] of lists) {\n  const arr = toList(pick(k, l));\n  const existing = mode === 'APPEND' ? Number(row[role] || 0) : 0;\n  if (arr.length + existing > 15) errors.push(l + ': ' + (arr.length + existing) + ' people including current members (maximum 15).');\n  for (const e of arr) { if (re.test(e)) members.push({ role, email: e }); else errors.push(l + ': ' + e + ' ' + fmt + '.'); }\n}\nif (mode === 'APPEND' && members.length === 0) errors.push('Add at least one person to the matched team.');\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst teamId = ctx.teamId || uuid();\nconst requestId = uuid();\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst payload = { mode, teamName: ctx.teamName, areaCode: ctx.areaCode, subgroup: ctx.subgroup, purpose: ctx.purpose, agent: ctx.agent, members };\nconst leader = (members.find(m => m.role === 'DATA_LEADER') || {}).email || 'form';\nconst sqlTeam = mode === 'APPEND' ? \"SELECT 'no team change' AS NOTE\" : 'MERGE INTO ' + T + \"TEAM t USING (SELECT '\" + esc(teamId) + \"' AS TEAM_ID, '\" + esc(ctx.teamName) + \"' AS TEAM_NAME, '\" + esc(ctx.areaCode) + \"' AS AREA_CODE, '\" + esc(ctx.subgroup) + \"' AS SUBGROUP, '\" + esc(ctx.purpose) + \"' AS PURPOSE) s ON t.TEAM_ID = s.TEAM_ID WHEN MATCHED THEN UPDATE SET t.TEAM_NAME = s.TEAM_NAME, t.AREA_CODE = s.AREA_CODE, t.SUBGROUP = s.SUBGROUP, t.PURPOSE = s.PURPOSE, t.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (TEAM_ID, TEAM_NAME, AREA_CODE, SUBGROUP, PURPOSE, SOURCE) VALUES (s.TEAM_ID, s.TEAM_NAME, s.AREA_CODE, s.SUBGROUP, s.PURPOSE, 'FORM')\";\nlet sqlDeleteMembers = \"SELECT 'no member removal' AS NOTE\";\nif (mode === 'UPDATE') sqlDeleteMembers = 'DELETE FROM ' + T + \"TEAM_MEMBER WHERE TEAM_ID = '\" + esc(teamId) + \"'\";\nif (mode === 'APPEND' && replacedSingles.length) sqlDeleteMembers = 'DELETE FROM ' + T + \"TEAM_MEMBER WHERE TEAM_ID = '\" + esc(teamId) + \"' AND ROLE IN (\" + replacedSingles.map(r => \"'\" + r + \"'\").join(', ') + ')';\nconst vals = members.map(m => \"('\" + esc(teamId) + \"', '\" + esc(m.email) + \"', '\" + m.role + \"')\").join(', ');\nconst sqlInsertMembers = members.length ? 'MERGE INTO ' + T + 'TEAM_MEMBER t USING (SELECT column1 AS TEAM_ID, column2 AS EMAIL, column3 AS ROLE FROM VALUES ' + vals + ') s ON t.TEAM_ID = s.TEAM_ID AND t.EMAIL = s.EMAIL AND t.ROLE = s.ROLE WHEN MATCHED THEN UPDATE SET t.IS_ACTIVE = TRUE, t.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (TEAM_ID, EMAIL, ROLE) VALUES (s.TEAM_ID, s.EMAIL, s.ROLE)' : \"SELECT 'no members' AS NOTE\";\nconst sqlRequest = 'INSERT INTO ' + T + \"TEAM_REQUEST (REQUEST_ID, TEAM_ID, REQUEST_TYPE, STATUS, PAYLOAD) SELECT '\" + requestId + \"', '\" + esc(teamId) + \"', '\" + mode + \"', 'COMPLETED', PARSE_JSON('\" + esc(JSON.stringify(payload)) + \"')\";\nconst eventType = mode === 'NEW' ? 'TEAM_CREATED' : (mode === 'APPEND' ? 'MEMBERS_ADDED' : 'TEAM_UPDATED');\nconst details = { previousName: ctx.currentTeamName || null, teamName: ctx.teamName, memberCount: members.length, agent: ctx.agent };\nconst sqlAudit = 'INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS) SELECT '\" + esc(teamId) + \"', '\" + requestId + \"', '\" + eventType + \"', '\" + esc(leader) + \"', PARSE_JSON('\" + esc(JSON.stringify(details)) + \"')\";\nreturn [{ json: { valid: errors.length === 0, errors, errorText: errors.join(' | '), mode, teamId, requestId, teamName: ctx.teamName, memberCount: members.length, sqlTeam, sqlDeleteMembers, sqlInsertMembers, sqlRequest, sqlAudit } }];"
+      }
+    },
+    {
+      "id": "5c0d7a4e-b8fb-4972-865f-a45d33f02222",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "224c2647-2725-461d-a6b6-893dfad886bc",
+      "name": "Upsert TEAM",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        3808,
+        32
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Submission').first().json.sqlTeam }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "bb8717b6-aefa-45f7-8ad7-379174a2b0f5",
+      "name": "Clear Old Members",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        4032,
+        32
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Submission').first().json.sqlDeleteMembers }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "89349db8-18e1-49dc-bfd4-68042e03ce3c",
+      "name": "Insert TEAM_MEMBER",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        4256,
+        32
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Submission').first().json.sqlInsertMembers }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "98d52121-67fc-4406-8067-61d38a1b24af",
+      "name": "Insert TEAM_REQUEST",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        4480,
+        32
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Submission').first().json.sqlRequest }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "4ca0231c-b844-4d93-ab36-4933e5be7c31",
+      "name": "Insert AUDIT_EVENT",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        4704,
+        32
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Submission').first().json.sqlAudit }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "7128371e-7141-493e-aa87-a40332338a59",
+      "name": "Success Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        4928,
+        32
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Team saved",
+        "completionMessage": "=Team {{ $('Validate Submission').first().json.teamName }} is set up. Request ID: {{ $('Validate Submission').first().json.requestId }}. A pull request with this change was opened in Minerva-Agentic/minerva-teams and merges itself once validation passes."
+      },
+      "webhookId": "0570cb41-e28c-46c4-818b-7ee8cb0b5e24"
+    },
+    {
+      "id": "971dcad1-dfdf-4864-aa3c-7b50d7070ab4",
+      "name": "Error Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        3808,
+        224
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Please fix and resubmit",
+        "completionMessage": "={{ $json.errorText }}"
+      },
+      "webhookId": "3418ba0c-0072-450d-ac3f-60c683066418"
+    },
+    {
+      "id": "c68ec62b-ec45-40e5-9b74-eff28c4ac9ab",
+      "name": "Get Area Teams",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        2600,
+        -300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT TEAM_ID, TEAM_NAME, SUBGROUP FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE IS_ACTIVE AND AREA_CODE = '{{ ({'Food':'FOOD','Specialized':'SPEC','Ag&Trade':'AGT','Corporate Functions':'CORP'})[$json.area ?? $json['Corporate Area']] || 'NONE' }}'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "9f320af7-8706-4077-ad8b-956710712f38",
+      "name": "Subgroup Matching Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2820,
+        -300
+      ],
+      "parameters": {
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Subgroup Matching Agent for Cargill's Minerva data platform. You have full authority to decide, without human review, whether a team request belongs to an existing team or should create a new one. Your decision is executed directly.\n\nDecide as follows:\n1. Request mode NEW: compare the requested subgroup (and purpose) with the existing teams in the same corporate area. If it clearly refers to the same group despite abbreviations, typos, word order, plurals or filler words like 'team' or 'group' (for example 'SC Analytics' = 'Supply Chain Analytics'), return decision MATCH_EXISTING with matchedTeamId and matchedTeamName copied exactly from the list, and canonicalSubgroup equal to that team's SUBGROUP. Only match when confidence is at least 0.8; otherwise return CREATE_NEW.\n2. CREATE_NEW: return a clean canonicalSubgroup in Title Case, with filler words ('team', 'group', 'dept') removed, obvious typos fixed, abbreviations expanded only when you are certain, at most 60 characters. Leave matchedTeamId and matchedTeamName empty.\n3. Request mode UPDATE: the user is editing their own current team. Never match a different team. Return decision NORMALIZE_ONLY with the cleaned canonicalSubgroup.\n4. confidence is 0 to 1. reasoning is one short sentence.\nReturn only the structured output."
+        },
+        "promptType": "define",
+        "text": "=Request mode: {{ $('Build Identity Page').first().json.mode }}\nCurrent team (UPDATE mode only): {{ $('Build Identity Page').first().json.currentTeamName || 'n/a' }}\nCorporate area: {{ $('Team Identity').first().json.area ?? $('Team Identity').first().json['Corporate Area'] }}\nRequested subgroup (free text): {{ $('Team Identity').first().json.subgroup ?? $('Team Identity').first().json['Subgroup'] }}\nTeam purpose: {{ $('Team Identity').first().json.purpose ?? $('Team Identity').first().json['Team Purpose'] }}\nExisting teams in this area (JSON array of TEAM_ID, TEAM_NAME, SUBGROUP): {{ JSON.stringify($('Get Area Teams').all().map(i => i.json).filter(r => r.TEAM_ID)) }}"
+      }
+    },
+    {
+      "id": "9d63daf0-63aa-421c-9e99-b1a749e3681d",
+      "name": "Claude Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        2780,
+        -100
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "cachedResultName": "Claude Sonnet 5",
+          "mode": "list",
+          "value": "claude-sonnet-5"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "id": "59a792d0-4da8-4cb3-899f-97fe14ae72d6",
+      "name": "Match Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2940,
+        -100
+      ],
+      "parameters": {
+        "jsonSchemaExample": "{\"decision\": \"MATCH_EXISTING\", \"matchedTeamId\": \"8f1c2d3e-0000-4000-8000-000000000000\", \"matchedTeamName\": \"FOOD_SUPPLY_CHAIN_ANALYTICS\", \"canonicalSubgroup\": \"Supply Chain Analytics\", \"confidence\": 0.92, \"reasoning\": \"SC is a common abbreviation for Supply Chain.\"}",
+        "schemaType": "fromJson"
+      }
+    },
+    {
+      "id": "e5ce34d7-46f3-441b-a24b-21d626805a1f",
+      "name": "Add More Members?",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        5200,
+        -300
+      ],
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify([{ fieldType: 'html', html: '<p>Team <strong>' + $('Validate Submission').first().json.teamName + '</strong> is saved.</p>' }, { fieldLabel: 'Add more people to this team?', fieldName: 'more', fieldType: 'radio', requiredField: true, fieldOptions: { values: [{ option: 'Yes' }, { option: 'No, I am done' }] } }]) }}",
+        "operation": "page",
+        "options": {
+          "buttonLabel": "Next",
+          "formTitle": "Keep Building Your Team"
+        }
+      },
+      "webhookId": "7ead0c9e-6398-4944-a199-4009257f1b05"
+    },
+    {
+      "id": "788bfff3-3079-4853-bc72-2fb87f34d4d4",
+      "name": "Add More?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5420,
+        -300
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.more ?? $json['Add more people to this team?'] }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "Yes"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      }
+    },
+    {
+      "id": "758d050c-aa5f-4fc5-8ebc-60da382e6afc",
+      "name": "Get Role Counts",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        5640,
+        -400
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT_IF(ROLE = 'DATA_ENGINEER') AS DATA_ENGINEER, COUNT_IF(ROLE = 'DATA_CONSUMER') AS DATA_CONSUMER, COUNT_IF(ROLE = 'DATA_ANALYST') AS DATA_ANALYST FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER WHERE TEAM_ID = '{{ $('Validate Submission').first().json.teamId }}' AND IS_ACTIVE"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "12576c25-a2fe-4ba6-9d92-26d3b464a305",
+      "name": "Add Members",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        5860,
+        -400
+      ],
+      "parameters": {
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Role",
+              "fieldName": "role",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Data Engineer"
+                  },
+                  {
+                    "option": "Data Consumer"
+                  },
+                  {
+                    "option": "Data Analyst"
+                  }
+                ]
+              },
+              "fieldType": "dropdown",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Emails",
+              "fieldName": "emails",
+              "fieldType": "textarea",
+              "placeholder": "One email per line. Format: firstname_lastname@cargill.com",
+              "requiredField": true
+            }
+          ]
+        },
+        "operation": "page",
+        "options": {
+          "buttonLabel": "Add",
+          "formTitle": "Add Team Members"
+        }
+      },
+      "webhookId": "09db9e4e-da72-4c5b-814b-917d7c87d1fa"
+    },
+    {
+      "id": "c6c2fe76-c649-4d9f-b258-dfd54e986b2f",
+      "name": "Validate Additions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6080,
+        -400
+      ],
+      "parameters": {
+        "jsCode": "const vs = $('Validate Submission').first().json;\nconst s = $input.last().json;\nconst counts = $('Get Role Counts').last().json;\nconst roleMap = { 'Data Engineer': 'DATA_ENGINEER', 'Data Consumer': 'DATA_CONSUMER', 'Data Analyst': 'DATA_ANALYST' };\nconst label = String(s.role ?? s['Role'] ?? '');\nconst role = roleMap[label];\nconst re = /^[a-z]+(-[a-z]+)*_[a-z]+(-[a-z]+)*@cargill\\.com$/;\nconst emails = Array.from(new Set(String(s.emails ?? s['Emails'] ?? '').split(/[\\n,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean)));\nconst errors = [];\nif (!role) errors.push('Choose a role.');\nif (!emails.length) errors.push('Enter at least one email.');\nconst bad = emails.filter(e => !re.test(e));\nif (bad.length) errors.push('Not in firstname_lastname@cargill.com format: ' + bad.join(', '));\nconst existing = Number(counts[role] || 0);\nif (role && existing + emails.length > 15) errors.push(label + 's would total ' + (existing + emails.length) + ' (maximum 15, currently ' + existing + ').');\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst vals = emails.map(e => \"('\" + esc(vs.teamId) + \"', '\" + esc(e) + \"', '\" + role + \"')\").join(', ');\nconst sqlMerge = 'MERGE INTO ' + T + 'TEAM_MEMBER t USING (SELECT column1 AS TEAM_ID, column2 AS EMAIL, column3 AS ROLE FROM VALUES ' + vals + ') s ON t.TEAM_ID = s.TEAM_ID AND t.EMAIL = s.EMAIL AND t.ROLE = s.ROLE WHEN MATCHED THEN UPDATE SET t.IS_ACTIVE = TRUE, t.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (TEAM_ID, EMAIL, ROLE) VALUES (s.TEAM_ID, s.EMAIL, s.ROLE)';\nconst sqlAudit = 'INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS) SELECT '\" + esc(vs.teamId) + \"', '\" + esc(vs.requestId) + \"', 'MEMBERS_ADDED', 'form', PARSE_JSON('\" + esc(JSON.stringify({ role, emails })) + \"')\";\nreturn [{ json: { valid: errors.length === 0, errorText: errors.join(' | '), role, emails, sqlMerge, sqlAudit } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "c5127b01-6c20-4f49-9ef6-e922b2785f87",
+      "name": "Additions Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6300,
+        -400
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      }
+    },
+    {
+      "id": "88524e8b-486b-434b-bea2-5dbd5a53aeef",
+      "name": "Merge New Members",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        6520,
+        -500
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sqlMerge }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c55d84e4-2650-4745-9753-ef807c6c811f",
+      "name": "Audit Additions",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        6740,
+        -500
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Additions').last().json.sqlAudit }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "3eb600f7-3bb0-4b6f-85d1-b7771dd2855b",
+      "name": "Addition Errors",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        6520,
+        -300
+      ],
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify([{ fieldType: 'html', html: '<p>Those members were not added:</p><p>' + $json.errorText + '</p>' }]) }}",
+        "operation": "page",
+        "options": {
+          "buttonLabel": "Back",
+          "formTitle": "Please Fix and Try Again"
+        }
+      },
+      "webhookId": "89982a1f-f7fa-40ed-b3ab-a38d54d427e9"
+    },
+    {
+      "id": "7b9738f6-7de6-4a0c-abb8-b02eab41f4f7",
+      "name": "Publish to GitHub",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        5640,
+        -100
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Git Publisher (area repos)",
+          "mode": "id",
+          "value": "TmHY0z2rNeodo0mw"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "requestId",
+              "id": "requestId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "productId",
+              "id": "productId",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "productId": "",
+            "requestId": "={{ $('Validate Submission').first().json.requestId }}",
+            "teamId": "={{ $('Validate Submission').first().json.teamId }}"
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "0fc75486-3495-4c7b-8d4f-4831b47f30d2",
+      "name": "Provision Access",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        5860,
+        -100
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Access Provisioner",
+          "mode": "id",
+          "value": "odk0z4RfOiP4JpE2"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamName",
+              "id": "teamName",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "requestId",
+              "id": "requestId",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "requestId": "={{ $('Validate Submission').first().json.requestId }}",
+            "teamId": "={{ $('Validate Submission').first().json.teamId }}",
+            "teamName": ""
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "8260b83f-5dbe-4864-893a-8851ca7a58d3",
+      "name": "Get Team Products",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1800,
+        -700
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT PRODUCT_ID, PRODUCT_NAME, DISPLAY_NAME, STATUS, CLASSIFICATION, PRODUCT_OWNER, TO_VARCHAR(UPDATED_AT, 'YYYY-MM-DD') AS UPDATED FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE IS_ACTIVE AND TEAM_ID = '{{ $('Load Team').first().json.TEAM_ID }}' ORDER BY DISPLAY_NAME"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "36024931-0f07-4664-9187-5db0201a6c40",
+      "name": "Build Team Home",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        -700
+      ],
+      "parameters": {
+        "jsCode": "const team = $('Load Team').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r.PRODUCT_ID);\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nlet table;\nif (rows.length) {\n  table = '<table style=\"width:100%;border-collapse:collapse;font-size:13px\"><tr>' + ['Data product', 'Status', 'Classification', 'Owner', 'Updated'].map(h => '<th style=\"text-align:left;border-bottom:1px solid #ccc;padding:4px\">' + h + '</th>').join('') + '</tr>' + rows.map(r => '<tr>' + [r.DISPLAY_NAME + '<br><small>' + r.PRODUCT_NAME + '</small>', r.STATUS, r.CLASSIFICATION, r.PRODUCT_OWNER, r.UPDATED].map(c => '<td style=\"padding:4px;border-bottom:1px solid #eee\">' + c + '</td>').join('') + '</tr>').join('') + '</table>';\n} else {\n  table = '<p><em>This team has no data products yet.</em></p>';\n}\nconst fields = [\n  { fieldType: 'html', html: '<p>Team <strong>' + esc(team.TEAM_NAME) + '</strong> has ' + rows.length + ' data product' + (rows.length === 1 ? '' : 's') + '.</p>' + table },\n  { fieldLabel: 'What would you like to do?', fieldName: 'action', fieldType: 'radio', requiredField: true, fieldOptions: { values: [ { option: 'Register a new data product' }, { option: 'Update team details or members' } ] } }\n];\nreturn [{ json: { homeFields: JSON.stringify(fields), productCount: rows.length } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "365371f9-1193-419f-9b81-a4232da5c98c",
+      "name": "Team Home",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2240,
+        -700
+      ],
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.homeFields }}",
+        "operation": "page",
+        "options": {
+          "buttonLabel": "Next",
+          "formTitle": "Team Home"
+        }
+      },
+      "webhookId": "ee4de021-c961-4863-ab70-4bac20dce26b"
+    },
+    {
+      "id": "3d5e6808-8142-46d8-aec2-781401569538",
+      "name": "Register Product?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2460,
+        -700
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.action ?? $json['What would you like to do?'] }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "Register a new data product"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      }
+    },
+    {
+      "id": "427f3b39-edf1-487d-838f-0f57f757f45c",
+      "name": "Build Product Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        -900
+      ],
+      "parameters": {
+        "jsCode": "const team = $('Load Team').first().json;\nconst owner = String(team.OWNER || team.LEADER || '').split(',')[0];\nconst fields = [\n  { fieldType: 'html', html: '<p>Registering a data product for <strong>' + team.TEAM_NAME + '</strong>. The agent checks for duplicates across all teams and fills in anything you leave blank.</p>' },\n  { fieldLabel: 'Data product name', fieldName: 'displayName', fieldType: 'text', requiredField: true, placeholder: 'e.g. Incident Metrics' },\n  { fieldLabel: 'Description', fieldName: 'description', fieldType: 'textarea', requiredField: true, placeholder: 'What data does it provide?' },\n  { fieldLabel: 'Business purpose', fieldName: 'purpose', fieldType: 'textarea', requiredField: false, placeholder: 'Which decisions or processes does it support?' },\n  { fieldLabel: 'Product owner', fieldName: 'owner', fieldType: 'email', requiredField: true, defaultValue: owner, placeholder: 'firstname_lastname@cargill.com' },\n  { fieldLabel: 'Data classification', fieldName: 'classification', fieldType: 'dropdown', requiredField: true, defaultValue: 'Let the agent suggest', fieldOptions: { values: [ { option: 'Let the agent suggest' }, { option: 'Public' }, { option: 'Internal' }, { option: 'Confidential' }, { option: 'Restricted' } ] } },\n  { fieldLabel: 'Domain / subject area', fieldName: 'domain', fieldType: 'text', requiredField: false, placeholder: 'Leave blank for the agent to suggest' },\n  { fieldLabel: 'Source systems (inputs)', fieldName: 'sources', fieldType: 'textarea', requiredField: false, placeholder: 'One per line, e.g. SAP EHS' },\n  { fieldLabel: 'Output ports', fieldName: 'outputs', fieldType: 'textarea', requiredField: false, placeholder: 'One per line, e.g. Snowflake views, API' },\n  { fieldLabel: 'Refresh frequency / SLA', fieldName: 'sla', fieldType: 'text', requiredField: false, placeholder: 'e.g. Daily by 6am ET' },\n  { fieldLabel: 'Consumers (optional)', fieldName: 'consumers', fieldType: 'textarea', requiredField: false, placeholder: 'Teams or people who will use it' }\n];\nreturn [{ json: { productFields: JSON.stringify(fields) } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "ecc6a269-9d67-4f9b-8f84-85bf3749316d",
+      "name": "Product Details",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2900,
+        -900
+      ],
+      "parameters": {
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.productFields }}",
+        "operation": "page",
+        "options": {
+          "buttonLabel": "Register",
+          "formTitle": "Register a Data Product"
+        }
+      },
+      "webhookId": "33032a26-77f4-4491-9ce7-cbb84868965b"
+    },
+    {
+      "id": "042acff9-8601-4143-a7a9-d5b45c1f9951",
+      "name": "Get All Products",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        3120,
+        -900
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.PRODUCT_ID, p.PRODUCT_NAME, p.DISPLAY_NAME, LEFT(p.DESCRIPTION, 300) AS DESCRIPTION, t.TEAM_NAME FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = p.TEAM_ID WHERE p.IS_ACTIVE"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "d518d715-5488-4924-a461-0a528f1bf678",
+      "name": "Data Product Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        3340,
+        -900
+      ],
+      "parameters": {
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Data Product Registration Agent for Cargill's Minerva data platform. You have full authority to register data products; your output is executed directly.\n\n1. Duplicate check: compare the request with every existing data product. If it clearly describes the same data as an existing product (despite different wording, abbreviations or plurals), return decision DUPLICATE with duplicateOfProductName copied exactly from the list, and say whether it belongs to the same team (sameTeam true/false). Only call something a duplicate when confidence is at least 0.8; otherwise decision NEW.\n2. canonicalName: a short, clean Title Case product name (max 60 chars), no team or area prefix, no filler words like 'data product' or 'dataset'.\n3. classification: if the request says 'Let the agent suggest', choose Public, Internal, Confidential or Restricted. Use Restricted for personal, health, safety-incident detail or regulated data; Confidential for commercially sensitive or financial data; Internal for routine operational data; Public only if clearly meant for external release. If the user chose a classification, keep it unless it is clearly too low for the data described, in which case raise it and explain.\n4. domain: if blank, suggest a concise subject area (e.g. EHS, Supply Chain, Finance, Commercial, HR).\n5. confidence is 0 to 1; reasoning is one or two short sentences.\nReturn only the structured output."
+        },
+        "promptType": "define",
+        "text": "=Owning team: {{ $('Load Team').first().json.TEAM_NAME }} (subgroup: {{ $('Load Team').first().json.SUBGROUP }}; team purpose: {{ $('Load Team').first().json.PURPOSE }})\nRequested data product name: {{ $('Product Details').first().json.displayName ?? $('Product Details').first().json['Data product name'] }}\nDescription: {{ $('Product Details').first().json.description ?? $('Product Details').first().json['Description'] }}\nBusiness purpose: {{ $('Product Details').first().json.purpose ?? $('Product Details').first().json['Business purpose'] }}\nRequested classification: {{ $('Product Details').first().json.classification ?? $('Product Details').first().json['Data classification'] }}\nRequested domain: {{ $('Product Details').first().json.domain ?? $('Product Details').first().json['Domain / subject area'] }}\nSource systems: {{ $('Product Details').first().json.sources ?? $('Product Details').first().json['Source systems (inputs)'] }}\nExisting data products across ALL teams (JSON): {{ JSON.stringify($('Get All Products').all().map(i => i.json).filter(r => r.PRODUCT_ID)) }}"
+      }
+    },
+    {
+      "id": "ec7eff42-a0f0-43e9-b21c-356d8ce38c83",
+      "name": "Product Agent Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        3300,
+        -700
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "cachedResultName": "Claude Sonnet 5",
+          "mode": "list",
+          "value": "claude-sonnet-5"
+        },
+        "options": {}
+      },
+      "credentials": {
+        "anthropicApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "id": "ba25d663-3169-4f77-9052-bed0af46990a",
+      "name": "Product Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3460,
+        -700
+      ],
+      "parameters": {
+        "jsonSchemaExample": "{\"decision\": \"NEW\", \"duplicateOfProductName\": \"\", \"sameTeam\": false, \"canonicalName\": \"Incident Metrics\", \"classification\": \"Confidential\", \"classificationChanged\": false, \"domain\": \"EHS\", \"confidence\": 0.9, \"reasoning\": \"No existing product covers EHS incident KPIs.\"}",
+        "schemaType": "fromJson"
+      }
+    },
+    {
+      "id": "3775301c-010e-4ef2-a537-22922e05637e",
+      "name": "Validate Product",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3560,
+        -900
+      ],
+      "parameters": {
+        "jsCode": "const team = $('Load Team').first().json;\nconst s = $('Product Details').first().json;\nconst ag = $input.first().json.output || {};\nconst pick = (k, l) => String(s[k] ?? s[l] ?? '').trim();\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });\nconst re = /^[a-z]+(-[a-z]+)*_[a-z]+(-[a-z]+)*@cargill[.]com$/;\nconst testEmails = ['jdsmithwes@protonmail.com'];\nconst errors = [];\nconst displayName = String(ag.canonicalName || pick('displayName', 'Data product name')).trim();\nconst owner = pick('owner', 'Product owner').toLowerCase();\nif (!re.test(owner) && !testEmails.includes(owner)) errors.push('Product owner ' + owner + ' is not in firstname_lastname@cargill.com format.');\nconst allowed = ['Public', 'Internal', 'Confidential', 'Restricted'];\nlet classification = pick('classification', 'Data classification');\nif (!allowed.includes(classification) || ag.classificationChanged) classification = allowed.includes(ag.classification) ? ag.classification : 'Internal';\nconst domain = pick('domain', 'Domain / subject area') || ag.domain || '';\nif (ag.decision === 'DUPLICATE' && ag.sameTeam) errors.push('Your team already has this data product: ' + ag.duplicateOfProductName + '. ' + (ag.reasoning || ''));\nconst norm = String(displayName).toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');\nconst productName = team.TEAM_NAME + '__' + norm;\nif (!norm) errors.push('Data product name must contain letters or numbers.');\nconst needsApproval = ['Confidential', 'Restricted'].includes(classification);\nconst approvalStatus = needsApproval ? 'PENDING_APPROVAL' : 'AUTO_APPROVED';\nconst productId = uuid();\nconst requestId = uuid();\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst agent = { decision: ag.decision, duplicateOf: ag.duplicateOfProductName || null, sameTeam: !!ag.sameTeam, confidence: ag.confidence, reasoning: ag.reasoning, suggestedClassification: ag.classification, classificationChanged: !!ag.classificationChanged, suggestedDomain: ag.domain, nameEntered: pick('displayName', 'Data product name'), nameUsed: displayName };\nconst rec = { approvalStatus, productId, teamId: team.TEAM_ID, productName, displayName, description: pick('description', 'Description'), purpose: pick('purpose', 'Business purpose'), owner, classification, domain, sources: pick('sources', 'Source systems (inputs)'), outputs: pick('outputs', 'Output ports'), sla: pick('sla', 'Refresh frequency / SLA'), consumers: pick('consumers', 'Consumers (optional)') };\nconst sqlProduct = 'INSERT INTO ' + T + \"DATA_PRODUCT (PRODUCT_ID, TEAM_ID, PRODUCT_NAME, SHORT_NAME, DISPLAY_NAME, DESCRIPTION, BUSINESS_PURPOSE, PRODUCT_OWNER, CLASSIFICATION, DOMAIN, SOURCE_SYSTEMS, OUTPUT_PORTS, REFRESH_SLA, CONSUMERS, STATUS, APPROVAL_STATUS, SOURCE) SELECT '\" + [rec.productId, rec.teamId, rec.productName, norm, rec.displayName, rec.description, rec.purpose, rec.owner, rec.classification, rec.domain, rec.sources, rec.outputs, rec.sla, rec.consumers].map(esc).join(\"', '\") + \"', '\" + (needsApproval ? 'PENDING_APPROVAL' : 'REGISTERED') + \"', '\" + approvalStatus + \"', 'FORM'\";\nconst sqlRequest = 'INSERT INTO ' + T + \"TEAM_REQUEST (REQUEST_ID, TEAM_ID, REQUEST_TYPE, STATUS, PAYLOAD, SOURCE) SELECT '\" + requestId + \"', '\" + esc(team.TEAM_ID) + \"', 'PRODUCT_NEW', 'COMPLETED', PARSE_JSON('\" + esc(JSON.stringify(Object.assign({}, rec, { agent }))) + \"'), 'FORM'\";\nconst sqlAudit = 'INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(team.TEAM_ID) + \"', '\" + requestId + \"', 'PRODUCT_REGISTERED', '\" + esc(owner) + \"', PARSE_JSON('\" + esc(JSON.stringify({ productId, productName, classification, agent })) + \"'), 'FORM'\";\nconst note = ag.decision === 'DUPLICATE' && !ag.sameTeam ? ' Note: the agent found a similar product in another team (' + ag.duplicateOfProductName + ').' : '';\nreturn [{ json: { productId, needsApproval, approvalStatus, valid: errors.length === 0, errorText: errors.join(' | '), productName, displayName, classification, domain, requestId, note, agentReasoning: ag.reasoning || '', sqlProduct, sqlRequest, sqlAudit } }];",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "528dc488-0559-4801-b451-8fb3c5215eec",
+      "name": "Product Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3780,
+        -900
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      }
+    },
+    {
+      "id": "83e81ae3-462b-4d49-980d-6c348f8a27c9",
+      "name": "Insert DATA_PRODUCT",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        4000,
+        -1000
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Product').first().json.sqlProduct }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b9289573-3260-4e04-b1cc-3ac6918b5037",
+      "name": "Insert Product Request",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        4220,
+        -1000
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Product').first().json.sqlRequest }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "d646791c-8b6d-4ade-b6c3-be9f2c286562",
+      "name": "Insert Product Audit",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        4440,
+        -1000
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Validate Product').first().json.sqlAudit }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "ac35af72-863c-404e-9eca-49c39cb48296",
+      "name": "Product Saved",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        4660,
+        -1000
+      ],
+      "parameters": {
+        "completionMessage": "={{ $('Validate Product').first().json.displayName }} is registered as {{ $('Validate Product').first().json.productName }} (classification: {{ $('Validate Product').first().json.classification }}, domain: {{ $('Validate Product').first().json.domain || 'n/a' }}). {{ $('Provision Product').first().json.ok ? 'Snowflake schema ' + $('Provision Product').first().json.schema + ' is ready for your team, and the product folder is being published to the area repo.' : 'Schema provisioning reported errors: ' + $('Provision Product').first().json.errors }} Agent: {{ $('Validate Product').first().json.agentReasoning }}{{ $('Validate Product').first().json.note }} Request ID: {{ $('Validate Product').first().json.requestId }}",
+        "completionTitle": "Data product registered",
+        "operation": "completion",
+        "respondWith": "text"
+      },
+      "webhookId": "e8d7de71-6972-4372-9519-52cecbb526ca"
+    },
+    {
+      "id": "5ce85a56-ba36-4f62-9450-a9ab8fc520fb",
+      "name": "Product Error",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        4000,
+        -800
+      ],
+      "parameters": {
+        "completionMessage": "={{ $json.errorText }}",
+        "completionTitle": "Data product not registered",
+        "operation": "completion",
+        "respondWith": "text"
+      },
+      "webhookId": "1d6e789f-2088-4189-9713-b704e0040bb2"
+    },
+    {
+      "id": "37e3b214-9870-491c-8ca2-bd301cf47f8e",
+      "name": "Needs Approval?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3300,
+        900
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Validate Product').first().json.needsApproval }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      }
+    },
+    {
+      "id": "08a22c0e-bb52-4808-b855-863f9eb87733",
+      "name": "Product Pending",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.3,
+      "position": [
+        3520,
+        800
+      ],
+      "parameters": {
+        "completionMessage": "={{ $('Validate Product').first().json.displayName }} is registered as {{ $('Validate Product').first().json.productName }} with classification {{ $('Validate Product').first().json.classification }}. Confidential and Restricted products need the team's Data Owner to approve them in the \"Minerva – Product Approval\" form before the Snowflake schema is created. Agent: {{ $('Validate Product').first().json.agentReasoning }}{{ $('Validate Product').first().json.note }} Request ID: {{ $('Validate Product').first().json.requestId }}",
+        "completionTitle": "Waiting for Data Owner approval",
+        "operation": "completion",
+        "respondWith": "text"
+      },
+      "webhookId": "a6a5e2d8-dcf0-4b39-8996-dad92a7b43f2"
+    },
+    {
+      "id": "559a776a-f52b-4af7-8d38-35db0b252dde",
+      "name": "Provision Product",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        1000
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Product Provisioner",
+          "mode": "id",
+          "value": "LUgsiwXiDn1qEE6G"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "productId",
+              "id": "productId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "requestId",
+              "id": "requestId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "actor",
+              "id": "actor",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "actor": "data-product-agent",
+            "productId": "={{ $('Validate Product').first().json.productId }}",
+            "requestId": "={{ $('Validate Product').first().json.requestId }}"
+          }
+        }
+      }
+    },
+    {
+      "id": "126a7c73-4104-4a30-b81d-a6ad0d0e5d69",
+      "name": "Publish Product",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3740,
+        1000
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Git Publisher (area repos)",
+          "mode": "id",
+          "value": "TmHY0z2rNeodo0mw"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "requestId",
+              "id": "requestId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "productId",
+              "id": "productId",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "productId": "={{ $('Validate Product').first().json.productId }}",
+            "requestId": "={{ $('Validate Product').first().json.requestId }}",
+            "teamId": "={{ $('Load Team').first().json.TEAM_ID }}"
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Team Request Form": {
+      "main": [
+        [
+          {
+            "node": "Count Teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Teams": {
+      "main": [
+        [
+          {
+            "node": "Any Teams Exist?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Teams Exist?": {
+      "main": [
+        [
+          {
+            "node": "Existing Team?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Defaults (New Team)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Existing Team?": {
+      "main": [
+        [
+          {
+            "node": "Update Existing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Existing?": {
+      "main": [
+        [
+          {
+            "node": "Get Teams",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Defaults (New Team)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Teams": {
+      "main": [
+        [
+          {
+            "node": "Build Team Picker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Team Picker": {
+      "main": [
+        [
+          {
+            "node": "Select Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Team": {
+      "main": [
+        [
+          {
+            "node": "Load Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Defaults (Existing Team)": {
+      "main": [
+        [
+          {
+            "node": "Build Identity Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Defaults (New Team)": {
+      "main": [
+        [
+          {
+            "node": "Build Identity Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Identity Page": {
+      "main": [
+        [
+          {
+            "node": "Team Identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Derive Team Name": {
+      "main": [
+        [
+          {
+            "node": "Team Roles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Team Roles": {
+      "main": [
+        [
+          {
+            "node": "Check Name Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Name Conflict": {
+      "main": [
+        [
+          {
+            "node": "Validate Submission",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Submission": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Upsert TEAM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert TEAM": {
+      "main": [
+        [
+          {
+            "node": "Clear Old Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear Old Members": {
+      "main": [
+        [
+          {
+            "node": "Insert TEAM_MEMBER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert TEAM_MEMBER": {
+      "main": [
+        [
+          {
+            "node": "Insert TEAM_REQUEST",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert TEAM_REQUEST": {
+      "main": [
+        [
+          {
+            "node": "Insert AUDIT_EVENT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Team Identity": {
+      "main": [
+        [
+          {
+            "node": "Get Area Teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Area Teams": {
+      "main": [
+        [
+          {
+            "node": "Subgroup Matching Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Subgroup Matching Agent": {
+      "main": [
+        [
+          {
+            "node": "Derive Team Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Subgroup Matching Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Subgroup Matching Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert AUDIT_EVENT": {
+      "main": [
+        [
+          {
+            "node": "Add More Members?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add More Members?": {
+      "main": [
+        [
+          {
+            "node": "Add More?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add More?": {
+      "main": [
+        [
+          {
+            "node": "Get Role Counts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Publish to GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Role Counts": {
+      "main": [
+        [
+          {
+            "node": "Add Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Members": {
+      "main": [
+        [
+          {
+            "node": "Validate Additions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Additions": {
+      "main": [
+        [
+          {
+            "node": "Additions Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Additions Valid?": {
+      "main": [
+        [
+          {
+            "node": "Merge New Members",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Addition Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge New Members": {
+      "main": [
+        [
+          {
+            "node": "Audit Additions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Additions": {
+      "main": [
+        [
+          {
+            "node": "Add More Members?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Addition Errors": {
+      "main": [
+        [
+          {
+            "node": "Add More Members?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to GitHub": {
+      "main": [
+        [
+          {
+            "node": "Provision Access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provision Access": {
+      "main": [
+        [
+          {
+            "node": "Success Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Team": {
+      "main": [
+        [
+          {
+            "node": "Get Team Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Team Products": {
+      "main": [
+        [
+          {
+            "node": "Build Team Home",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Team Home": {
+      "main": [
+        [
+          {
+            "node": "Team Home",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Team Home": {
+      "main": [
+        [
+          {
+            "node": "Register Product?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Register Product?": {
+      "main": [
+        [
+          {
+            "node": "Build Product Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Defaults (Existing Team)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Product Page": {
+      "main": [
+        [
+          {
+            "node": "Product Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Details": {
+      "main": [
+        [
+          {
+            "node": "Get All Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Products": {
+      "main": [
+        [
+          {
+            "node": "Data Product Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Agent Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Data Product Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Data Product Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Product Agent": {
+      "main": [
+        [
+          {
+            "node": "Validate Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Product": {
+      "main": [
+        [
+          {
+            "node": "Product Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Valid?": {
+      "main": [
+        [
+          {
+            "node": "Insert DATA_PRODUCT",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Product Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert DATA_PRODUCT": {
+      "main": [
+        [
+          {
+            "node": "Insert Product Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Product Request": {
+      "main": [
+        [
+          {
+            "node": "Insert Product Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Product Audit": {
+      "main": [
+        [
+          {
+            "node": "Needs Approval?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Approval?": {
+      "main": [
+        [
+          {
+            "node": "Product Pending",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Provision Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provision Product": {
+      "main": [
+        [
+          {
+            "node": "Publish Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Product": {
+      "main": [
+        [
+          {
+            "node": "Product Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

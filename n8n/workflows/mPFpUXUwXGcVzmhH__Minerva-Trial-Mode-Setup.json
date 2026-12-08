@@ -1,0 +1,94 @@
+{
+  "id": "mPFpUXUwXGcVzmhH",
+  "name": "Minerva – Trial Mode Setup",
+  "description": null,
+  "active": false,
+  "activeVersionId": null,
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "59343204-e0a1-460a-a05c-57dce81075bf",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "ddadb9f4-bf53-47ea-8e9b-701ae6851cac",
+      "name": "Trial Mode SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nreturn [\n\"CREATE TABLE IF NOT EXISTS \" + T + \"NOTIFICATION_LOG (NOTIFICATION_ID VARCHAR(36) NOT NULL DEFAULT UUID_STRING() PRIMARY KEY, EVENT_TYPE VARCHAR(50), TEAM_ID VARCHAR(36), TRIAL_MODE BOOLEAN, INTENDED_RECIPIENTS VARCHAR(4000), SENT_TO VARCHAR(1000), SUBJECT VARCHAR(500), STATUS VARCHAR(20), ERROR VARCHAR(1000), SENT_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP())\",\n\"MERGE INTO \" + T + \"MINERVA_CONFIG t USING (SELECT * FROM VALUES ('TRIAL_MODE', 'true'), ('TRIAL_EMAIL', 'jdsmithwes@protonmail.com')) s(K, V) ON t.CONFIG_KEY = s.K WHEN MATCHED THEN UPDATE SET CONFIG_VALUE = s.V, UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (CONFIG_KEY, CONFIG_VALUE) VALUES (s.K, s.V)\",\n\"MERGE INTO \" + T + \"MINERVA_CONFIG t USING (SELECT 'OKTA_EMAIL_ALLOWLIST' AS K, 'jdsmithwes@protonmail.com' AS V) s ON t.CONFIG_KEY = s.K WHEN MATCHED THEN UPDATE SET CONFIG_VALUE = s.V, UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (CONFIG_KEY, CONFIG_VALUE) VALUES (s.K, s.V)\",\n\"CREATE OR REPLACE VIEW \" + T + \"V_TRIAL_SHOWCASE AS SELECT 'PROMOTION' AS KIND, e.EVENT_AT AS AT_TIME, t.TEAM_NAME, e.OBJECT_NAME AS ITEM, e.FROM_ENV || ' -> ' || e.TO_ENV || ' ' || e.EVENT_TYPE AS WHAT, e.APPROVER_EMAIL AS WHO FROM \" + T + \"PROMOTION_EVENT e LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = e.TEAM_ID UNION ALL SELECT 'DECISION', g.DECIDED_AT, t.TEAM_NAME, g.OBJECT_NAME, g.GATE_TYPE || ' ' || g.DECISION, g.APPROVER_EMAIL FROM \" + T + \"PROMOTION_GATE g LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = g.TEAM_ID UNION ALL SELECT 'EMAIL', n.SENT_AT, t.TEAM_NAME, n.SUBJECT, n.STATUS || ' to ' || n.SENT_TO, n.INTENDED_RECIPIENTS FROM \" + T + \"NOTIFICATION_LOG n LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = n.TEAM_ID\"\n].map(sql => ({ json: { sql } }));"
+      }
+    },
+    {
+      "id": "4a8577a5-1a59-4bf5-93e9-ffcd1f14fd13",
+      "name": "Run",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Trial Mode SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trial Mode SQL": {
+      "main": [
+        [
+          {
+            "node": "Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

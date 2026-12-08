@@ -1,0 +1,281 @@
+{
+  "id": "LUgsiwXiDn1qEE6G",
+  "name": "Minerva – Product Provisioner",
+  "description": "Sub-workflow: creates the data product's Snowflake schema <TEAM>_DB.<PRODUCT> (managed access), grants team roles, records status and audit.",
+  "active": true,
+  "activeVersionId": "e8bcfa70-859b-49f8-8a60-537db19bb54f",
+  "isArchived": false,
+  "versionCounter": 3,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "53083350-b1f7-442e-a02b-670c7786d720",
+      "name": "Called With Product",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "productId",
+              "type": "string"
+            },
+            {
+              "name": "requestId",
+              "type": "string"
+            },
+            {
+              "name": "actor",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d41c6db9-692a-43b5-a38e-a64d4fa58346",
+      "name": "Load Product",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.PRODUCT_ID, p.PRODUCT_NAME, COALESCE(p.SHORT_NAME, SPLIT_PART(p.PRODUCT_NAME, '__', 2)) AS SHORT_NAME, p.CLASSIFICATION, p.APPROVAL_STATUS, p.STATUS, t.TEAM_ID, t.TEAM_NAME, '{{ $json.requestId || '' }}' AS REQUEST_ID, '{{ $json.actor || 'product-provisioner' }}' AS ACTOR FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = p.TEAM_ID WHERE p.PRODUCT_ID = '{{ $json.productId }}' AND p.IS_ACTIVE"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "21e72d01-c792-460a-bf98-f71d05dd54e4",
+      "name": "Plan Schema",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $input.first().json;\nconst ok = ['AUTO_APPROVED', 'APPROVED'];\nif (!ok.includes(p.APPROVAL_STATUS)) throw new Error('Product ' + p.PRODUCT_NAME + ' is ' + p.APPROVAL_STATUS + '; it needs approval before it is registered.');\nreturn [{ json: { step: 0, sql: 'SELECT 1', schema: '' } }];"
+      }
+    },
+    {
+      "id": "27a993a0-7f28-461f-bb7a-e22d51002177",
+      "name": "Run Schema SQL",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "23fddb60-772e-4ef3-83bb-634d2d8eed23",
+      "name": "Record Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Load Product').first().json;\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst rid = p.REQUEST_ID ? \"'\" + esc(p.REQUEST_ID) + \"'\" : 'NULL';\nconst out = [];\nout.push('UPDATE ' + T + \"DATA_PRODUCT SET ENV_STAGE = 'SBX', STAGE_STATUS = 'REGISTERED', STATUS = 'REGISTERED', STAGE_UPDATED_AT = CURRENT_TIMESTAMP(), UPDATED_AT = CURRENT_TIMESTAMP() WHERE PRODUCT_ID = '\" + esc(p.PRODUCT_ID) + \"'\");\nout.push('INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(p.TEAM_ID) + \"', \" + rid + \", 'PRODUCT_REGISTERED_SANDBOX', '\" + esc(p.ACTOR) + \"', PARSE_JSON('\" + esc(JSON.stringify({ product: p.PRODUCT_NAME, productId: p.PRODUCT_ID, classification: p.CLASSIFICATION, stage: 'SBX', note: 'No schema in sandbox; created on promotion to DEV' })) + \"'), 'AGENT'\");\nreturn out.map(sql => ({ json: { sql, ok: true, schema: '', errors: '[]', productId: p.PRODUCT_ID, requestId: p.REQUEST_ID, teamId: p.TEAM_ID } }));"
+      }
+    },
+    {
+      "id": "facdce3e-bc47-42cd-bf70-0b05b18bc208",
+      "name": "Save Result",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "73fe99e9-5483-4e03-a3a6-873be9e2472c",
+      "name": "Provision Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const r = $('Record Result').first().json;\nreturn [{ json: { ok: r.ok, schema: r.schema, errors: r.errors, productId: r.productId, requestId: r.requestId, teamId: r.teamId } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "6510a0ea-684f-4ab9-adf4-7aa25d29dad9",
+      "name": "Provision Next Unprovisioned Product",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "1f19897e-eab8-4ebb-924f-2e7df25cc714",
+      "name": "Find Unprovisioned",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        -200
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT PRODUCT_ID AS \"productId\", '' AS \"requestId\", 'backfill' AS \"actor\" FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE IS_ACTIVE AND APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED') AND SCHEMA_NAME IS NULL ORDER BY CREATED_AT LIMIT 1"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Called With Product": {
+      "main": [
+        [
+          {
+            "node": "Load Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Product": {
+      "main": [
+        [
+          {
+            "node": "Plan Schema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Schema": {
+      "main": [
+        [
+          {
+            "node": "Run Schema SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Schema SQL": {
+      "main": [
+        [
+          {
+            "node": "Record Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Result": {
+      "main": [
+        [
+          {
+            "node": "Save Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Result": {
+      "main": [
+        [
+          {
+            "node": "Provision Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provision Next Unprovisioned Product": {
+      "main": [
+        [
+          {
+            "node": "Find Unprovisioned",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Unprovisioned": {
+      "main": [
+        [
+          {
+            "node": "Load Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

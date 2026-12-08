@@ -43,7 +43,7 @@ This is the **only** area where the design may differ from Cargill's platform. B
 
 | Policy concept (SMUS / Minerva) | Snowflake equivalent in this design | Rule |
 |---|---|---|
-| Minerva environments: Ingestion, Engineering, Information Warehouse (MIW), Governance, Analytics (§1.6) | Per environment tier, separate databases (or schemas) per zone: `<TEAM>_RAW` (Ingestion), `<TEAM>_ENG` (Engineering), `<TEAM>_DB` (Information Warehouse / data products), `MINERVA_GOVERNANCE` (metadata, tags, contracts, policies), `<TEAM>_ANALYTICS` (Analytics / analyst write area) | M-01 |
+| Minerva environments: Ingestion, Engineering, Information Warehouse (MIW), Governance, Analytics (§1.6) | Per environment tier, separate databases (or schemas) per zone: `<TEAM>_RAW` (Ingestion), `<TEAM>_ENG` (Engineering), `<TEAM>_DB` (Information Warehouse / data products), `MINERVA_GOVERNANCE` (metadata, tags, contracts, policies), `<TEAM>_ANALYTICS` (Analytics / analyst write area). **Update 2026-12-07 (DEC-25):** one database per data product per environment; ingestion = `LH_` schemas (raw, raw_serving), engineering/warehouse = `CMP_` schemas; see `naming-conventions.md` §4. | M-01 |
 | SBX / DEV / PROD environments (§1.6) | Separate Snowflake environments by suffix (`_DEV`, `_UAT`, `_PROD`); SBX = isolated sandbox DB with **no production data** | M-02 |
 | SMUS project roles / Lake Formation grants (RBAC) | Snowflake account roles per team and persona (Section 5), granted to users; database/schema grants; managed-access schemas | M-03 |
 | Proc / PS ID machine accounts (§1.6, Acronyms) | Snowflake `TYPE = SERVICE` users with key-pair auth (e.g. `N8N_SVC`, per-team pipeline service users) | M-04 |
@@ -119,7 +119,7 @@ The Orchestrator's **plan → approve → act** gate MUST require approval from 
 | AC-07 | Data classification MUST be a factor in every authorization decision (higher classification → narrower audience, stronger approval). | §1.3 | ORCH, TOOL |
 | AC-08 | Personal Information beyond Business Contact Information MUST be accessible only to users with a business need-to-know; use masking/encryption/anonymization (Snowflake masking or row access policies) for others. | §1.15 | SF, TOOL |
 | AC-09 | Production data MUST be protected with access controls, encryption, masking and regular audits during promotion. | §1.6 Data Protection | SF, AUDIT |
-| AC-10 | Roles and objects MUST follow the **Minerva RBAC naming conventions** (referenced document). Until that document is supplied, the interim pattern is `<TEAM>_<ENV>_<PERSONA>` (e.g. `CORP_EHS_PROD_ANALYST`). | §1.6; Additional References | TOOL, SF |
+| AC-10 | Roles and objects MUST follow the **Minerva RBAC naming conventions** (referenced document). Until that document is supplied, the interim pattern is `<TEAM>_<ENV>_<PERSONA>` (e.g. `CORP_EHS_PROD_ANALYST`). **Update 2026-12-07:** resolved by DEC-24 — see `naming-conventions.md` (`[OWNING_ENTITY]_[ENV]_[PERSONA]`). | §1.6; Additional References | TOOL, SF |
 | AC-11 | Access reviews: grants MUST be auditable and reviewed regularly (nightly reconciliation of Git vs Snowflake vs grants vs identity provider). | §1.6 Compliance & Monitoring | AUDIT |
 
 **Target Snowflake role set per team (replaces the current READER/ENGINEER/OWNER model):**
@@ -238,7 +238,7 @@ These rules translate the policy into agent behavior and MUST be included in the
 | G-01 | Team roles: Data Leader, Data Owner, Architect, Data Engineers, Data Consumers, Data Analysts | Use policy personas: Data Leader, **Data Product Manager**, optional **Governance Lead**, Data Engineers, **Technical Analysts**, Data Analysts, Data Consumers. "Data Owner" and "Architect" are not policy roles. | R-01 |
 | G-02 | `<TEAM>_ENGINEER` (human) can CREATE SCHEMA/TABLE/VIEW in DEV; `_PROC` owns the DB and WH in DEV/UAT/PROD | Human engineers are **read-only** by default; writes only via `<TEAM>_PROC_ENGINEER` service users; elevated write is approval-gated and time-boxed | AC-04, AC-05, P-04 |
 | G-03 | SBX/DEV/UAT/PROD built with per-item promotion | DEV and PROD environments with promotion via CI/CD + change ID; SBX isolated | E-01..E-05 |
-| G-04 | One database per team per environment | Zones per policy: Ingestion, Engineering, Information Warehouse, Governance, Analytics | M-01 |
+| G-04 | One database per team per environment (*superseded by DEC-25: one per data product per environment*) | Zones per policy: Ingestion, Engineering, Information Warehouse, Governance, Analytics | M-01 |
 | G-05 | No prohibited-data screening | Block prohibited/sensitive PI; exception only with GIS + Privacy record | PD-01..03 |
 | G-06 | Product classification gate (Public/Internal auto, Confidential/Restricted → Data Owner approval) | Classification per Cargill Data Classification Policy; approvals per RACI | C-01/02, A-01 |
 | G-07 | Access granted from team membership; logged in `ACCESS_GRANT_LOG` on promotion | Business justification + approval record before grants | AC-01, AC-02 |
@@ -258,7 +258,7 @@ These rules translate the policy into agent behavior and MUST be included in the
 3. **Data Leader and Governance Lead access** are not in the access matrix; confirm their default environment access.
 4. **Data Analyst MIW access:** §1.6 (7b) grants Read on the Information Warehouse, but the matrix shows "–" for MIW. This design follows the narrative (Read); confirm.
 5. **Staging environment:** §1.16 mentions dev → staging → production, while §1.6 defines only SBX/DEV/PROD. This design uses UAT as the staging tier.
-6. **Minerva RBAC Naming Conventions** document is referenced but not provided; interim naming is used (AC-10).
+6. **Minerva RBAC Naming Conventions** document is referenced but not provided; interim naming is used (AC-10). *Superseded 2026-12-07: the Multi-Account Naming Convention was supplied (partly clipped); see `naming-conventions.md`.*
 7. **Minerva Business Metadata Minimums** and the **Cargill Data Contract** specification are referenced but not provided; the contract fields in Section 9 are the policy-stated minimum.
 8. **Elevated-permission approver and maximum duration** are not specified; the design assumes the DPM approves with a time limit; confirm.
 9. **Atlan / Clarizen** integrations: sandbox stubs (stored IDs) are used for the Harvard project (D-4).

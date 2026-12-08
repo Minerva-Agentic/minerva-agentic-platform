@@ -1,0 +1,403 @@
+{
+  "id": "9abeUESprcj8grJB",
+  "name": "Minerva – Okta Provisioner",
+  "description": "Creates/activates Okta accounts for Minerva team members and grants the Snowflake app via group. Emails only allowlisted addresses.",
+  "active": true,
+  "activeVersionId": "3a45b3de-d2d9-4d62-a470-cdb02b9c475b",
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "c2dd83e8-139c-4df7-ae7d-529f28a48f16",
+      "name": "Called With Email",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "email",
+              "type": "string"
+            },
+            {
+              "name": "teamName",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c8e18a54-5fd5-4b14-9e25-cd85f6e7471a",
+      "name": "Ensure OKTA_ACCOUNT",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "CREATE TABLE IF NOT EXISTS MINERVA_AGENTIC.TEAM_SETUP.OKTA_ACCOUNT (EMAIL VARCHAR(255) NOT NULL PRIMARY KEY, OKTA_USER_ID VARCHAR(50), OKTA_STATUS VARCHAR(30), CREATED_BY_AUTOMATION BOOLEAN, ACTIVATION_EMAIL_SENT BOOLEAN DEFAULT FALSE, IN_ACCESS_GROUP BOOLEAN, LAST_TEAM VARCHAR(255), UPDATED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP())"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "4275ffb0-ecf4-43f2-869e-433a59ed3117",
+      "name": "Load Okta Config",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT MAX(IFF(CONFIG_KEY = 'OKTA_GROUP_ID', CONFIG_VALUE, NULL)) AS GROUP_ID, MAX(IFF(CONFIG_KEY = 'OKTA_EMAIL_ALLOWLIST', CONFIG_VALUE, NULL)) AS ALLOWLIST FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "c95ab85a-750e-4ab4-8416-c766e826cbe8",
+      "name": "Prepare Person",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const cfg = $('Load Okta Config').first().json;\nconst allow = String(cfg.ALLOWLIST || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);\nconst cap = w => w ? w.charAt(0).toUpperCase() + w.slice(1) : w;\nreturn $('Called With Email').all().map(i => {\n  const email = String(i.json.email || '').trim().toLowerCase();\n  const local = email.split('@')[0];\n  const parts = local.split('_');\n  const firstName = parts[0].split('-').map(cap).join('-') || 'Minerva';\n  const lastName = parts.length > 1 ? parts.slice(1).join(' ').split('-').map(cap).join('-') : 'User';\n  return { json: { email, firstName, lastName, teamName: i.json.teamName || '', groupId: cfg.GROUP_ID, sendEmail: allow.includes(email) } };\n}).filter(i => i.json.email);"
+      }
+    },
+    {
+      "id": "81d82cbc-412f-4d7e-8dda-1be2b05057b2",
+      "name": "Lookup Okta User",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://integrator-9977563.okta.com/api/v1/users/{{ encodeURIComponent($json.email) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "oktaApi": {
+          "id": "s8BTC09zPwCBMrVm",
+          "name": "Okta account"
+        }
+      }
+    },
+    {
+      "id": "92a7a169-de5e-453b-81fe-3cb40768de76",
+      "name": "Already In Okta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.id }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "385de52e-2eea-43bd-a0f6-6b86cffe052a",
+      "name": "Get Okta User",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://integrator-9977563.okta.com/api/v1/users/{{ encodeURIComponent($('Prepare Person').item.json.email) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi"
+      },
+      "credentials": {
+        "oktaApi": {
+          "id": "s8BTC09zPwCBMrVm",
+          "name": "Okta account"
+        }
+      }
+    },
+    {
+      "id": "d6ffd64f-acff-4808-9b00-8da2c9b7666e",
+      "name": "Create Okta User (no email)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1344,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://integrator-9977563.okta.com/api/v1/users?activate=false",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ profile: { firstName: $('Prepare Person').item.json.firstName, lastName: $('Prepare Person').item.json.lastName, email: $('Prepare Person').item.json.email, login: $('Prepare Person').item.json.email } }) }}"
+      },
+      "credentials": {
+        "oktaApi": {
+          "id": "s8BTC09zPwCBMrVm",
+          "name": "Okta account"
+        }
+      }
+    },
+    {
+      "id": "87bbb3fd-de46-46b2-b41c-4f7081dec28c",
+      "name": "Activate (email only if allowlisted)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://integrator-9977563.okta.com/api/v1/users/{{ $json.id }}/lifecycle/activate?sendEmail={{ $('Prepare Person').item.json.sendEmail === true ? 'true' : 'false' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi"
+      },
+      "credentials": {
+        "oktaApi": {
+          "id": "s8BTC09zPwCBMrVm",
+          "name": "Okta account"
+        }
+      }
+    },
+    {
+      "id": "f6980f8f-e1d3-4bab-b9ac-cc5e8508a947",
+      "name": "Add To Access Group",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://integrator-9977563.okta.com/api/v1/groups/{{ $('Prepare Person').item.json.groupId }}/users/{{ $json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "oktaApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "oktaApi": {
+          "id": "s8BTC09zPwCBMrVm",
+          "name": "Okta account"
+        }
+      }
+    },
+    {
+      "id": "3e4cc10d-a95d-42d0-b62f-309b661a2a06",
+      "name": "Record OKTA_ACCOUNT",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "MERGE INTO MINERVA_AGENTIC.TEAM_SETUP.OKTA_ACCOUNT t USING (SELECT '{{ $('Prepare Person').item.json.email }}' AS EMAIL, '{{ $('Get Okta User').item.json.id }}' AS OKTA_USER_ID, '{{ $('Get Okta User').item.json.status }}' AS OKTA_STATUS) s ON t.EMAIL = s.EMAIL WHEN MATCHED THEN UPDATE SET OKTA_USER_ID = s.OKTA_USER_ID, OKTA_STATUS = s.OKTA_STATUS, IN_ACCESS_GROUP = TRUE, LAST_TEAM = '{{ $('Prepare Person').item.json.teamName }}', UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (EMAIL, OKTA_USER_ID, OKTA_STATUS, CREATED_BY_AUTOMATION, ACTIVATION_EMAIL_SENT, IN_ACCESS_GROUP, LAST_TEAM) VALUES (s.EMAIL, s.OKTA_USER_ID, s.OKTA_STATUS, {{ $('Lookup Okta User').item.json.id ? 'FALSE' : 'TRUE' }}, {{ (!$('Lookup Okta User').item.json.id && $('Prepare Person').item.json.sendEmail === true) ? 'TRUE' : 'FALSE' }}, TRUE, '{{ $('Prepare Person').item.json.teamName }}')"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Called With Email": {
+      "main": [
+        [
+          {
+            "node": "Ensure OKTA_ACCOUNT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure OKTA_ACCOUNT": {
+      "main": [
+        [
+          {
+            "node": "Load Okta Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Okta Config": {
+      "main": [
+        [
+          {
+            "node": "Prepare Person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Person": {
+      "main": [
+        [
+          {
+            "node": "Lookup Okta User",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Okta User": {
+      "main": [
+        [
+          {
+            "node": "Already In Okta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already In Okta?": {
+      "main": [
+        [
+          {
+            "node": "Get Okta User",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Okta User (no email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Okta User": {
+      "main": [
+        [
+          {
+            "node": "Add To Access Group",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Okta User (no email)": {
+      "main": [
+        [
+          {
+            "node": "Activate (email only if allowlisted)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Activate (email only if allowlisted)": {
+      "main": [
+        [
+          {
+            "node": "Get Okta User",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add To Access Group": {
+      "main": [
+        [
+          {
+            "node": "Record OKTA_ACCOUNT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

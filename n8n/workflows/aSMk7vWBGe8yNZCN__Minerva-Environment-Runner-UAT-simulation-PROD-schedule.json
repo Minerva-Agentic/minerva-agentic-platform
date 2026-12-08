@@ -1,0 +1,455 @@
+{
+  "id": "aSMk7vWBGe8yNZCN",
+  "name": "Minerva – Environment Runner (UAT simulation + PROD schedule)",
+  "description": "UAT simulation stub with auto-nomination and execution of scheduled PROD promotions.",
+  "active": true,
+  "activeVersionId": "5091aed5-6a0d-41ff-9a1f-99b08f0c2b78",
+  "isArchived": false,
+  "versionCounter": 2,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "1973960a-2133-424a-8e4c-a0e052b05df5",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9cad0203-a767-41be-8345-72b33be81e1b",
+      "name": "Products Awaiting Simulation",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT p.PRODUCT_ID, p.PRODUCT_NAME, p.TEAM_ID, p.REFRESH_SLA, (SELECT COUNT(*) FROM MINERVA_AGENTIC.TEAM_SETUP.PROMOTION_EVENT e WHERE e.OBJECT_ID = p.PRODUCT_ID AND e.TO_ENV = 'UAT' AND e.EVENT_TYPE = 'PROMOTED') AS UAT_PROMOTIONS, (SELECT MAX(IFF(CONFIG_KEY = 'SIM_MAX_MONTHLY_CREDITS', CONFIG_VALUE, NULL)) FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG) AS MAX_CREDITS, (SELECT MAX(IFF(CONFIG_KEY = 'SIM_MINUTES_PER_RUN', CONFIG_VALUE, NULL)) FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG) AS MIN_PER_RUN FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p WHERE p.IS_ACTIVE AND p.ENV_STAGE = 'UAT' AND p.STAGE_STATUS = 'IN_UAT'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "a99b6bad-d0cd-4080-b514-3fa1155e9e9e",
+      "name": "Simulate (stub)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst out = [];\nfor (const i of $input.all()) {\n  const p = i.json;\n  if (!p.PRODUCT_ID) continue;\n  const sla = String(p.REFRESH_SLA || '').toLowerCase();\n  const runsPerDay = /hour/.test(sla) ? 24 : (/week/.test(sla) ? 1 / 7 : (/month/.test(sla) ? 1 / 30 : 1));\n  const credits = Math.round(runsPerDay * 30 * (Number(p.MIN_PER_RUN || 5) / 60) * 100) / 100;\n  const costPass = credits <= Number(p.MAX_CREDITS || 50);\n  const resiliencePass = Number(p.UAT_PROMOTIONS || 0) > 0;\n  const passed = costPass && resiliencePass;\n  const details = { method: 'stub v1', runsPerDay, minutesPerRun: Number(p.MIN_PER_RUN || 5), warehouse: 'XSMALL (1 credit/hour)', maxMonthlyCredits: Number(p.MAX_CREDITS || 50), resilience: resiliencePass ? 'UAT environment provisioned without errors' : 'no successful UAT promotion found' };\n  out.push('INSERT INTO ' + T + \"SIMULATION_RUN (PRODUCT_ID, RESILIENCE_PASS, COST_PASS, EST_MONTHLY_CREDITS, PASSED, DETAILS, RUN_AT) SELECT '\" + esc(p.PRODUCT_ID) + \"', \" + resiliencePass + ', ' + costPass + ', ' + credits + ', ' + passed + \", PARSE_JSON('\" + esc(JSON.stringify(details)) + \"'), CURRENT_TIMESTAMP()\");\n  if (passed) {\n    out.push('UPDATE ' + T + \"DATA_PRODUCT SET STAGE_STATUS = 'NOMINATED', STAGE_UPDATED_AT = CURRENT_TIMESTAMP() WHERE PRODUCT_ID = '\" + esc(p.PRODUCT_ID) + \"'\");\n    out.push('INSERT INTO ' + T + \"PROMOTION_EVENT (OBJECT_TYPE, OBJECT_ID, OBJECT_NAME, TEAM_ID, FROM_ENV, TO_ENV, EVENT_TYPE, TRIGGER_TYPE, ERRORS, EVENT_AT) SELECT 'PRODUCT', '\" + esc(p.PRODUCT_ID) + \"', '\" + esc(p.PRODUCT_NAME) + \"', '\" + esc(p.TEAM_ID) + \"', 'UAT', 'PROD', 'NOMINATED', 'SIMULATION', PARSE_JSON('\" + esc(JSON.stringify({ estMonthlyCredits: credits })) + \"'), CURRENT_TIMESTAMP()\");\n  } else {\n    out.push('UPDATE ' + T + \"DATA_PRODUCT SET STAGE_STATUS = 'SIMULATION_FAILED', STAGE_UPDATED_AT = CURRENT_TIMESTAMP() WHERE PRODUCT_ID = '\" + esc(p.PRODUCT_ID) + \"'\");\n  }\n}\nreturn out.map(sql => ({ json: { sql } }));"
+      }
+    },
+    {
+      "id": "1b4e33a7-3bb6-4f24-aee9-27af9b0b78c3",
+      "name": "Record Simulation",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "663673d1-c85a-4a85-9a9c-088cd3126910",
+      "name": "Due PROD Promotions",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT s.SCHEDULE_ID AS \"scheduleId\", s.PRODUCT_ID AS \"objectId\", s.SCHEDULED_BY AS \"approverEmail\", s.GATE_ID AS \"gateId\" FROM MINERVA_AGENTIC.TEAM_SETUP.PROMOTION_SCHEDULE s JOIN MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p ON p.PRODUCT_ID = s.PRODUCT_ID WHERE s.STATUS = 'PENDING' AND s.SCHEDULED_FOR <= CURRENT_TIMESTAMP() AND p.ENV_STAGE = 'UAT' AND p.STAGE_STATUS = 'SCHEDULED'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "91d45ee1-e8d5-44aa-b8ce-da213ee18254",
+      "name": "Mark Running",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE MINERVA_AGENTIC.TEAM_SETUP.PROMOTION_SCHEDULE SET STATUS = 'RUNNING' WHERE SCHEDULE_ID = '{{ $json.scheduleId }}' AND STATUS = 'PENDING'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "e34403ed-9331-43d3-a4e4-e3b31bb51695",
+      "name": "Promote to PROD",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Fg7CyhoABAuDTlgG",
+          "cachedResultName": "Minerva – Environment Promoter"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "objectType": "PRODUCT",
+            "objectId": "={{ $('Due PROD Promotions').item.json.objectId }}",
+            "toEnv": "PROD",
+            "approverEmail": "={{ $('Due PROD Promotions').item.json.approverEmail }}",
+            "triggerType": "SCHEDULED",
+            "gateIds": "={{ $('Due PROD Promotions').item.json.gateId + ',' + $('Due PROD Promotions').item.json.scheduleId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "objectType",
+              "displayName": "objectType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "objectId",
+              "displayName": "objectId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "toEnv",
+              "displayName": "toEnv",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "approverEmail",
+              "displayName": "approverEmail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "triggerType",
+              "displayName": "triggerType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "gateIds",
+              "displayName": "gateIds",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "a5ca0b91-7f68-41bf-bc20-33a6dc120e86",
+      "name": "Close Schedule",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE MINERVA_AGENTIC.TEAM_SETUP.PROMOTION_SCHEDULE SET STATUS = '{{ $json.ok ? 'DONE' : 'FAILED' }}', EXECUTED_AT = CURRENT_TIMESTAMP() WHERE SCHEDULE_ID = '{{ $('Due PROD Promotions').item.json.scheduleId }}'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "89bb0ca5-ebe1-4ed9-962a-df3a69d96027",
+      "name": "Nominations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        -200
+      ],
+      "parameters": {
+        "jsCode": "const out = [];\nfor (const i of $('Products Awaiting Simulation').all()) {\n  const p = i.json;\n  if (!p.PRODUCT_ID) continue;\n  const nominated = $('Simulate (stub)').all().some(s => String(s.json.sql).indexOf(\"'NOMINATED'\") > -1 && String(s.json.sql).indexOf(p.PRODUCT_ID) > -1);\n  if (nominated) out.push({ json: { teamId: p.TEAM_ID, productName: p.PRODUCT_NAME } });\n}\nreturn out;",
+        "language": "javaScript",
+        "mode": "runOnceForAllItems"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e0acee6c-a537-429b-afe0-92a320c30e44",
+      "name": "Notify Nomination",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        -200
+      ],
+      "parameters": {
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Notifier (trial-mode aware)",
+          "mode": "id",
+          "value": "7OmumMNCTE8yiiB4"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "eventType",
+              "id": "eventType",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "to",
+              "id": "to",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "audience",
+              "id": "audience",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "subject",
+              "id": "subject",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "body",
+              "id": "body",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "audience": "APPROVER:PROD_SCHEDULE",
+            "body": "={{ '<h3>' + $json.productName + ' passed UAT simulations</h3><p>It is nominated for production. Please choose the production date and time in the approvals form: <a href=\"https://jdsmithsandboxhdsi.app.n8n.cloud/form/minerva-approvals\">Minerva Environment Approvals</a> (Decision type: Schedule production promotion).</p>' }}",
+            "eventType": "PROD_NOMINATED",
+            "subject": "={{ 'Nominated for production: ' + $json.productName }}",
+            "teamId": "={{ $json.teamId }}",
+            "to": ""
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Products Awaiting Simulation",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Due PROD Promotions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Products Awaiting Simulation": {
+      "main": [
+        [
+          {
+            "node": "Simulate (stub)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate (stub)": {
+      "main": [
+        [
+          {
+            "node": "Record Simulation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due PROD Promotions": {
+      "main": [
+        [
+          {
+            "node": "Mark Running",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Running": {
+      "main": [
+        [
+          {
+            "node": "Promote to PROD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Promote to PROD": {
+      "main": [
+        [
+          {
+            "node": "Close Schedule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Simulation": {
+      "main": [
+        [
+          {
+            "node": "Nominations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nominations": {
+      "main": [
+        [
+          {
+            "node": "Notify Nomination",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

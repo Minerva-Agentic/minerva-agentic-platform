@@ -34,6 +34,8 @@
 | DEC-20 | Every deliberate departure from the human-first operating model is logged in `org-changes.md` (OC-nn). | 2026-12-07 | Standing rule for future work. |
 | DEC-21 | The platform design lives in its own repo, `minerva-agentic-platform`, separate from the team-record repos the agents write to. Claude Code finishes the build from here. | 2026-12-07 | Shareable with colleagues; version control for workflows and DDL. |
 | DEC-22 | Data product registration focuses on three agentic-unique wins — verify-don't-attest PII detection, continuous re-screening, pipeline-derived lineage — plus compliance-as-code gates. The conversational intake is a thin convenience layer. | 2026-12-07 | OC-18..22. The form could feed the same record; the build effort goes to safety, compliance and lineage. |
+| DEC-25 | **One Snowflake database per data product per environment** (`[OWNING_ENTITY]_[PRODUCT_NAME]_[ENV]`), created at registration in **SND** as empty containers and then per environment on promotion. Inside it, `LH_` schemas (raw + raw_serving per source, owned by `_PROCINGESTIONENGINEER`) and `CMP_` schemas (curated / serving / internal, owned by `_PROCDATAENGINEER`) reproduce the Minerva lakehouse/compute accounts. SND and DEV warehouses are always XSMALL. Raw data is loaded only by the ingestion workflow; no shared lakehouse database and no views. Teams have no database. | 2026-12-07 | OC-24; amends OC-08 and DEC-11. Snowflake has no sub-schemas, so prefixes + ownership replace them. |
+| DEC-24 | **Minerva Multi-Account Naming Convention adopted, translated to Snowflake** (`naming-conventions.md`). AWS-only objects (accounts, buckets, prefixes, crawlers, federation roles, workgroups) get no naming rule. Schema names follow the Minerva Glue database names (lakehouse placement superseded by DEC-25). One `ENV` token: SBX=`snd`, DEV=`dev`, UAT=`qa`, PROD=`prd`. Registration records source system + instance. Existing objects are renamed, not grandfathered. | 2026-12-07 | OC-23. Resolves AC-10. Jamaal approved A–C. |
 | DEC-23 | All open decisions resolved to their defaults: D-1 adopt T0/T1 tiers; D-2 Jamaal signs standing rules (12-month expiry); D-3 elevated write 8h/DPM; D-6 rename roles; D-7..D-14 per the intake docs. | 2026-12-07 | Jamaal: "keep the defaults for all open questions." |
 
 **Open decisions:** none. All resolved to defaults on 2026-12-07 (DEC-23). D-1 adopting the T0/T1 tiers relaxes plan→approve→act for T0/T1 actions only; the hard guardrails are unchanged. These are approved to build, not yet built.
@@ -68,7 +70,7 @@ See [`../n8n/README.md`](../n8n/README.md) for every workflow ID and credential 
 ## 3. Known gaps and caveats
 
 1. No end-to-end promotion has run yet. The first test is: Approvals form → team CORP_EHS → Confirm registration.
-2. SBX objects keep their legacy names (`CORP_EHS_DB`); the `_SBX` rename is deferred.
+2. SBX objects keep their legacy names (`CORP_EHS_DB`) until the DEC-24 rename to `CORP_EHS_SND` is built (gap 13).
 3. The UAT simulation is a stub.
 4. The approvals form takes a typed email, not SSO, so it does not verify the approver's identity.
 5. `CHANGE_REQUEST.ACTUAL_START` is approximate (10 seconds before close), so implementation time is not truly measured.
@@ -79,6 +81,8 @@ See [`../n8n/README.md`](../n8n/README.md) for every workflow ID and credential 
 10. Grant expiry and revocation are recorded but not enforced (no reconciliation job yet).
 11. The base Snowflake DDL (pre-2026-12-07 tables) is not yet captured in `snowflake/migrations/`.
 12. n8n workflow JSON is not yet exported into `n8n/workflows/` (needs an n8n API key; see `scripts/export_n8n.sh`).
+13. Naming (DEC-24) is designed, not built: the source PDF clips the convention tails (interim `_[DATA_LAYER]` used); `REF_SUBGROUP_ABBR` is unseeded; the rename of existing objects (CORP_EHS) and the switch of the Promoter/Provisioner to `RESOLVED_NAMES` are pending.
+14. Product databases (DEC-25) are designed, not built. Found in the exported Promoter (`Fg7CyhoABAuDTlgG`): it builds names inline (`<TEAM>_<ENV>`, `_READER/_ENGINEER/_PROC`), creates warehouses as XSMALL in every environment, gives DEV engineers `CREATE SCHEMA` on the whole database (must be removed for the `LH_`/`CMP_` boundary), treats `ARCHITECT` as an engineer (pre-D-6), and infers grant level from an `_ENGINEER` suffix. The Product Provisioner (`LUgsiwXiDn1qEE6G`) must create the SND database at registration.
 
 ---
 

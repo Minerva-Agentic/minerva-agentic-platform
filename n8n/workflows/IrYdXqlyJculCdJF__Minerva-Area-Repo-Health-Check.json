@@ -1,0 +1,171 @@
+{
+  "id": "IrYdXqlyJculCdJF",
+  "name": "Minerva – Area Repo Health Check",
+  "description": "Read-only: for each area repo, lists open PRs and the latest GitHub Actions runs with their conclusions.",
+  "active": false,
+  "activeVersionId": null,
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "dbad3758-45b0-4b7f-93ec-004c146e7cef",
+      "name": "Check Area Repos",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e2dbdfd5-4629-44dd-a5b1-077c5ca3691a",
+      "name": "Area Repos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return ['minerva-food', 'minerva-spec', 'minerva-agt', 'minerva-corp'].map(repo => ({ json: { repo } }));"
+      }
+    },
+    {
+      "id": "f6cda4c4-0b28-4e01-b3ec-253c1a7012d5",
+      "name": "Get Actions Runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $json.repo }}/actions/runs?per_page=5",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "b039ef13-7d46-453f-afb1-1c65c7f2188b",
+      "name": "Get Open PRs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.github.com/repos/Minerva-Agentic/{{ $('Area Repos').item.json.repo }}/pulls?state=open",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "id": "c522a646-634c-4c2d-8706-439ed5c7d731",
+      "name": "Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const repo = $('Area Repos').item.json.repo;\nconst r = $('Get Actions Runs').item.json.body || {};\nconst runs = (r.workflow_runs || []).map(x => ({ name: x.name, event: x.event, branch: x.head_branch, status: x.status, conclusion: x.conclusion, url: x.html_url }));\nconst prs = (Array.isArray($json.body) ? $json.body : []).map(p => ({ number: p.number, title: p.title, branch: p.head.ref, labels: (p.labels || []).map(l => l.name) }));\nreturn { json: { repo, runsStatus: $('Get Actions Runs').item.json.statusCode, runsMessage: r.message || '', runs, openPRs: prs } };"
+      }
+    }
+  ],
+  "connections": {
+    "Check Area Repos": {
+      "main": [
+        [
+          {
+            "node": "Area Repos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Area Repos": {
+      "main": [
+        [
+          {
+            "node": "Get Actions Runs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Actions Runs": {
+      "main": [
+        [
+          {
+            "node": "Get Open PRs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Open PRs": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

@@ -1,0 +1,74 @@
+{
+  "id": "PkPEFIlLEVkP9Q0G",
+  "name": "Minerva – Create Platform Repo",
+  "description": null,
+  "active": false,
+  "activeVersionId": null,
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "512f2b4f-ea9d-4c82-a29c-8c4d1a987490",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "56083e73-5da9-4e78-acb7-ccdad5fbdc7b",
+      "name": "Create Repo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/orgs/Minerva-Agentic/repos",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"name\":\"minerva-agentic-platform\",\"description\":\"Agentic-first redesign of Minerva team setup, data product registration and environment promotion (n8n + Snowflake + Okta + GitHub). Harvard Agentic AI intensive.\",\"private\":true,\"auto_init\":true,\"has_issues\":true,\"has_wiki\":false}",
+        "options": {}
+      },
+      "credentials": {
+        "githubApi": {
+          "id": "PBA759tz9PZSwMO3",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Create Repo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

@@ -1,0 +1,105 @@
+{
+  "id": "vr24fZZS2mVQKW9H",
+  "name": "Minerva Tool – Lookup Teams and Products",
+  "description": "Orchestrator tool. Input teamName (optional, partial match). Returns teams with members and data products.",
+  "active": true,
+  "activeVersionId": "9cb64b38-d348-451f-906f-9d78432a5939",
+  "isArchived": false,
+  "versionCounter": 2,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "f48bb1e9-a5cd-4394-b8d8-39c96f651132",
+      "name": "Lookup Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "teamName",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c96e528c-1085-4a9a-889e-91ab906e01a1",
+      "name": "Query Teams",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP, t.PURPOSE, t.ENV_STAGE, t.STAGE_STATUS, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('productName', p.PRODUCT_NAME, 'displayName', p.DISPLAY_NAME, 'classification', p.CLASSIFICATION, 'status', p.STATUS, 'environment', p.ENV_STAGE, 'stageStatus', p.STAGE_STATUS, 'owner', p.PRODUCT_OWNER, 'description', LEFT(p.DESCRIPTION, 200)))) FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p WHERE p.IS_ACTIVE AND p.TEAM_ID = t.TEAM_ID) AS PRODUCTS_JSON FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t WHERE t.IS_ACTIVE AND ('{{ String($json.teamName || '').replace(/'/g, '') }}' = '' OR t.TEAM_NAME ILIKE '%{{ String($json.teamName || '').replace(/'/g, '') }}%') ORDER BY t.TEAM_NAME"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c36b2f5e-db10-4953-a1e5-30b352910524",
+      "name": "Format Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const parse = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };\nconst areas = { FOOD: 'Food', SPEC: 'Specialized', AGT: 'Ag&Trade', CORP: 'Corporate Functions' };\nconst teams = $input.all().map(i => i.json).filter(r => r.TEAM_NAME).map(r => ({ teamName: r.TEAM_NAME, area: areas[r.AREA_CODE] || r.AREA_CODE, subgroup: r.SUBGROUP, purpose: r.PURPOSE, environment: r.ENV_STAGE, stageStatus: r.STAGE_STATUS, members: parse(r.MEMBERS_JSON), dataProducts: parse(r.PRODUCTS_JSON) }));\nreturn [{ json: { teamCount: teams.length, teams, approvalsForm: 'https://jdsmithsandboxhdsi.app.n8n.cloud/form/minerva-approvals' } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Lookup Request": {
+      "main": [
+        [
+          {
+            "node": "Query Teams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Teams": {
+      "main": [
+        [
+          {
+            "node": "Format Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

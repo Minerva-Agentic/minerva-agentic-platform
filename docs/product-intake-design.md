@@ -58,10 +58,10 @@ Result: the current ~20 typed fields become **8 questions** in a chat, of which 
 | Governance & Access Lead | INFER → CONFIRM | Defaults to the DPM; agent asks "is anyone other than {DPM} the governance & access lead?" |
 | Access design owner | INFER → CONFIRM | Same question, same default. |
 | Analytics Operations members | **ASK** | "Who, if anyone, is dedicated to Analytics Operations?" Names are validated against `TEAM_MEMBER`; unknown names trigger `save_team` (APPEND). |
-| Product Name | INFER → CONFIRM | Agent proposes a user-friendly name and the canonical `SHORT_NAME` (schema name) from the description. |
+| Product Name | INFER → CONFIRM | Agent proposes a user-friendly name and the canonical `SHORT_NAME` (= Minerva `PRODUCT_NAME`) from the description, plus `OWNING_ENTITY` (defaults to the team) and `DATA_LAYERS`. All object names are derived from these (see `naming-conventions.md`). |
 | Description | **ASK** | The one free-text question. Everything else is inferred from it. |
 | Data Domains | INFER → CONFIRM | Agent classifies the description and source into domains (from a `REF_DATA_DOMAIN` list). |
-| Source systems | INFER → CONFIRM | Agent searches `SOURCE_REGISTRY`; if the source already has a pipeline, it proposes reusing it (I-05) instead of asking for a new ingestion. |
+| Source systems | **ASK** + match | Agent asks whether the requestor knows the source systems, and records each as **source system + instance** (e.g. SAP / TC2; Salesforce / Incident Management). Each answer is matched to `SOURCE_REGISTRY`; if the source already has a pipeline, it proposes reusing it (I-05). "Not sure yet" is allowed and recorded. |
 | Data volumes / refresh | **ASK** (short) | "How often must it refresh, and roughly how big is it?" Feeds the UAT simulation and cost estimate. |
 | Classification | INFER → CONFIRM | Agent proposes Public/Internal/Confidential/Restricted from the description, domains and PI screen. Confidential/Restricted always needs the human to confirm (T-05). |
 | Personal Information | INFER → CONFIRM | Agent screens the description and source columns; lists likely PI attributes; human confirms. Business contact info is auto-tagged (PV-01). |
@@ -76,10 +76,10 @@ Result: the current ~20 typed fields become **8 questions** in a chat, of which 
 The Orchestrator asks these in order, skipping any it can answer from records. Each question states what the agent already knows so the human only corrects.
 
 1. **Describe the product.** "In a sentence or two, what is this data product and what decision does it support?" *(ASK — the only free-text question)*
-2. **Confirm the name.** "I'd call it **{proposed name}** (schema `{SHORT_NAME}`). Keep it, or rename?" *(INFER → CONFIRM)*
+2. **Confirm the name.** "I'd call it **{proposed name}** (`{SHORT_NAME}`), owned by **{owning entity}**, with a **{layers}** layer. Its database will be `{resolved database}` with `{CMP_ schemas}`. Keep it, or change any of these?" *(INFER → CONFIRM)*. If a serving layer is included: "What is the serving layer for, in a word or two (e.g. reporting)?" *(ASK — `SERVING_PURPOSE`)*
 3. **Business sponsor.** "Who is the business leader sponsoring this? {Data Leader} is the D&A sponsor on record." *(ASK)*
 4. **Roles beyond the defaults.** "{DPM} will be Data Product Manager, governance & access lead and access-design owner. Anyone different for those two, and anyone dedicated to Analytics Operations?" *(INFER → CONFIRM)*
-5. **Sources and refresh.** "This looks like it comes from **{source}**, which already feeds **{existing product}** — I'll reuse that pipeline. How often must it refresh and roughly how many rows?" *(INFER → CONFIRM + ASK)*. If the source is new: "Is it a system, or a manual source like SharePoint/Excel?" (manual → Data Leader alignment, I-06).
+5. **Source systems and refresh.** "Do you know which source systems this data comes from? For each, tell me the **system** and, if it has one, the **instance** — for example SAP, instance TC2; or Salesforce, instance Incident Management. 'Not sure yet' is fine." *(ASK)*. The agent normalizes each answer (`sap` / `tc2`), matches it to `SOURCE_REGISTRY`, and confirms: "**SAP TC2** is already registered and feeds **{existing product}** — I'll reuse that pipeline." If it is not registered: "Is it a system, or a manual source like SharePoint/Excel? Is it CDP data?" (manual → Data Leader alignment, I-06); the new source is added to the registry as a proposal. Then: "How often must it refresh and roughly how many rows?" *(ASK)*
 6. **Governance confirmation.** "I propose **{classification}**, domains **{domains}**, retention **{code}**. I found possible PI in {attributes}. Confirm, or tell me what's different." *(INFER → CONFIRM; Confidential/Restricted and PI always stop here)*
 7. **Consumers and access.** "Who will consume this besides the team, and for what business purpose?" *(ASK — AC-01)*
 8. **Promotion preferences (new, agentic-platform only).** "{Ingestion approver} and {design approver} will sign DEV → UAT, {scheduler} will set the PROD date. Any changes? Any PROD blackout windows?" *(INFER → CONFIRM)*
@@ -97,6 +97,9 @@ These exist because of the environment, change and trial-mode design and are mos
 | `BUSINESS_PURPOSE`, `INTENDED_CONSUMERS` | new on `DATA_PRODUCT` | Value case (RACI), need-to-know (AC-08), PV-02 |
 | `BUSINESS_SPONSOR_EMAIL`, `GOVERNANCE_LEAD_EMAIL`, `ACCESS_DESIGN_EMAIL`, `ANALYTICS_OPS_EMAILS` | new on `DATA_PRODUCT` | Mirrors Minerva Step 1 without a form |
 | `DATA_DOMAINS` (array), `SOURCE_IDS` (array), `REFRESH_FREQUENCY`, `EST_ROW_COUNT` | new on `DATA_PRODUCT`; new `SOURCE_REGISTRY`, `REF_DATA_DOMAIN` | Duplicate-ingestion check (I-05); simulation inputs |
+| `SRC_SYS_NAME`, `SRC_SYS_INSTANCE`, `IS_CDP` | new on `SOURCE_REGISTRY` (unique on name + instance) | Q5; Minerva naming of raw source schemas (DEC-24) |
+| `OWNING_ENTITY`, `OWNING_ENTITY_LEVEL`, `DATA_LAYERS` (array), `SERVING_PURPOSE`, `SOURCES_UNKNOWN` | new on `DATA_PRODUCT` | Q2 and Q5; Minerva naming (DEC-24) |
+| `RESOLVED_NAMES` (variant) | new on `DATA_PRODUCT` | DERIVE — every object name per environment; the Promoter reads it instead of building names |
 | `CONTAINS_PI`, `PI_ATTRIBUTES` (array), `PROHIBITED_SCREEN` (variant), `EXCEPTION_RECORD_ID` | new on `DATA_PRODUCT` | PD-01..03, C-03 |
 | `RETENTION_CODE`, `EXTERNAL_SOURCE`, `COST_CENTER`, `CLARIZEN_ID` (optional) | new on `DATA_PRODUCT` | I-08, I-09, cost tracking |
 | `GIS_ASSESSMENT_ID`, `PRIVACY_ASSESSMENT_ID` | new on `DATA_PRODUCT`, nullable | Required at the DEV → UAT ingestion gate (OC-13), not at registration |

@@ -1,0 +1,94 @@
+{
+  "id": "8gn28myeISYmChpT",
+  "name": "Minerva – Environment Model Migration",
+  "description": null,
+  "active": false,
+  "activeVersionId": null,
+  "isArchived": false,
+  "versionCounter": 1,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "595e9042-7930-41e5-b2ed-b0f0dee9a526",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3931a39c-3257-4b4d-9008-8e2ffd90d744",
+      "name": "Environment Model SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst sql = [\n\"ALTER TABLE \" + T + \"TEAM ADD COLUMN IF NOT EXISTS ENV_STAGE VARCHAR(10) DEFAULT 'SBX', STAGE_STATUS VARCHAR(30) DEFAULT 'REGISTERED', STAGE_UPDATED_AT TIMESTAMP_TZ\",\n\"ALTER TABLE \" + T + \"DATA_PRODUCT ADD COLUMN IF NOT EXISTS ENV_STAGE VARCHAR(10) DEFAULT 'SBX', STAGE_STATUS VARCHAR(30) DEFAULT 'REGISTERED', STAGE_UPDATED_AT TIMESTAMP_TZ\",\n\"UPDATE \" + T + \"TEAM SET ENV_STAGE = COALESCE(ENV_STAGE, 'SBX'), STAGE_STATUS = COALESCE(STAGE_STATUS, 'REGISTERED'), STAGE_UPDATED_AT = COALESCE(STAGE_UPDATED_AT, CURRENT_TIMESTAMP())\",\n\"UPDATE \" + T + \"DATA_PRODUCT SET ENV_STAGE = COALESCE(ENV_STAGE, 'SBX'), STAGE_STATUS = COALESCE(STAGE_STATUS, 'REGISTERED'), STAGE_UPDATED_AT = COALESCE(STAGE_UPDATED_AT, CURRENT_TIMESTAMP())\",\n\"CREATE TABLE IF NOT EXISTS \" + T + \"PROMOTION_GATE (GATE_ID VARCHAR(36) NOT NULL PRIMARY KEY, OBJECT_TYPE VARCHAR(10) NOT NULL, OBJECT_ID VARCHAR(36) NOT NULL, OBJECT_NAME VARCHAR(255), TEAM_ID VARCHAR(36), STAGE VARCHAR(10) NOT NULL, GATE_TYPE VARCHAR(20) NOT NULL, DECISION VARCHAR(10) NOT NULL, APPROVER_EMAIL VARCHAR(255) NOT NULL, APPROVER_BASIS VARCHAR(100), COMMENTS VARCHAR(2000), IS_CURRENT BOOLEAN DEFAULT TRUE, DECIDED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP())\",\n\"CREATE TABLE IF NOT EXISTS \" + T + \"PROMOTION_EVENT (EVENT_ID VARCHAR(36) NOT NULL DEFAULT UUID_STRING() PRIMARY KEY, OBJECT_TYPE VARCHAR(10) NOT NULL, OBJECT_ID VARCHAR(36) NOT NULL, OBJECT_NAME VARCHAR(255), TEAM_ID VARCHAR(36), FROM_ENV VARCHAR(10), TO_ENV VARCHAR(10), EVENT_TYPE VARCHAR(30) NOT NULL, TRIGGER_TYPE VARCHAR(30), APPROVER_EMAIL VARCHAR(255), GATE_IDS VARCHAR(1000), SNOWFLAKE_OBJECTS VARIANT, ERRORS VARIANT, EVENT_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP())\",\n\"CREATE TABLE IF NOT EXISTS \" + T + \"SIMULATION_RUN (RUN_ID VARCHAR(36) NOT NULL DEFAULT UUID_STRING() PRIMARY KEY, PRODUCT_ID VARCHAR(36) NOT NULL, RESILIENCE_PASS BOOLEAN, COST_PASS BOOLEAN, EST_MONTHLY_CREDITS NUMBER(10,2), PASSED BOOLEAN, DETAILS VARIANT, RUN_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP())\",\n\"CREATE TABLE IF NOT EXISTS \" + T + \"PROMOTION_SCHEDULE (SCHEDULE_ID VARCHAR(36) NOT NULL PRIMARY KEY, PRODUCT_ID VARCHAR(36) NOT NULL, SCHEDULED_FOR TIMESTAMP_TZ NOT NULL, SCHEDULED_BY VARCHAR(255) NOT NULL, GATE_ID VARCHAR(36), STATUS VARCHAR(20) DEFAULT 'PENDING', SCHEDULED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP(), EXECUTED_AT TIMESTAMP_TZ)\",\n\"CREATE TABLE IF NOT EXISTS \" + T + \"APPROVER_ASSIGNMENT (TEAM_ID VARCHAR(36) NOT NULL, GATE_TYPE VARCHAR(20) NOT NULL, APPROVER_EMAIL VARCHAR(255) NOT NULL, ASSIGNED_AT TIMESTAMP_TZ DEFAULT CURRENT_TIMESTAMP(), PRIMARY KEY (TEAM_ID, GATE_TYPE, APPROVER_EMAIL))\",\n\"MERGE INTO \" + T + \"APPROVER_ASSIGNMENT a USING (SELECT t.TEAM_ID, g.column1 AS GATE_TYPE FROM \" + T + \"TEAM t, (SELECT * FROM VALUES ('REGISTRATION'), ('INGESTION'), ('DESIGN'), ('PROD_SCHEDULE')) g WHERE t.TEAM_NAME = 'CORP_EHS') s ON a.TEAM_ID = s.TEAM_ID AND a.GATE_TYPE = s.GATE_TYPE AND a.APPROVER_EMAIL = 'jamaal_smith@cargill.com' WHEN NOT MATCHED THEN INSERT (TEAM_ID, GATE_TYPE, APPROVER_EMAIL) VALUES (s.TEAM_ID, s.GATE_TYPE, 'jamaal_smith@cargill.com')\",\n\"MERGE INTO \" + T + \"MINERVA_CONFIG t USING (SELECT * FROM VALUES ('SIM_MAX_MONTHLY_CREDITS', '50'), ('SIM_MINUTES_PER_RUN', '5'), ('PROD_SCHEDULE_TIMEZONE', 'America/New_York')) s(K, V) ON t.CONFIG_KEY = s.K WHEN NOT MATCHED THEN INSERT (CONFIG_KEY, CONFIG_VALUE) VALUES (s.K, s.V)\",\n\"CREATE OR REPLACE VIEW \" + T + \"V_PROMOTION_HISTORY AS SELECT e.EVENT_AT, e.OBJECT_TYPE, e.OBJECT_NAME, e.FROM_ENV, e.TO_ENV, e.EVENT_TYPE, e.TRIGGER_TYPE, e.APPROVER_EMAIL, e.GATE_IDS, e.ERRORS, e.SNOWFLAKE_OBJECTS, t.TEAM_NAME FROM \" + T + \"PROMOTION_EVENT e LEFT JOIN \" + T + \"TEAM t ON t.TEAM_ID = e.TEAM_ID\",\n\"CREATE OR REPLACE VIEW \" + T + \"V_ENVIRONMENT_STATUS AS SELECT 'TEAM' AS OBJECT_TYPE, t.TEAM_NAME AS OBJECT_NAME, t.TEAM_NAME, t.ENV_STAGE, t.STAGE_STATUS, t.STAGE_UPDATED_AT FROM \" + T + \"TEAM t WHERE t.IS_ACTIVE UNION ALL SELECT 'PRODUCT', p.PRODUCT_NAME, t.TEAM_NAME, p.ENV_STAGE, p.STAGE_STATUS, p.STAGE_UPDATED_AT FROM \" + T + \"DATA_PRODUCT p JOIN \" + T + \"TEAM t ON t.TEAM_ID = p.TEAM_ID WHERE p.IS_ACTIVE\",\n\"SELECT OBJECT_TYPE, OBJECT_NAME, ENV_STAGE, STAGE_STATUS FROM \" + T + \"V_ENVIRONMENT_STATUS ORDER BY 1, 2\"\n];\nreturn sql.map(s => ({ json: { sql: s } }));"
+      }
+    },
+    {
+      "id": "6d221e41-c0e8-4388-8add-72952035f16f",
+      "name": "Run Migration",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Environment Model SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Environment Model SQL": {
+      "main": [
+        [
+          {
+            "node": "Run Migration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

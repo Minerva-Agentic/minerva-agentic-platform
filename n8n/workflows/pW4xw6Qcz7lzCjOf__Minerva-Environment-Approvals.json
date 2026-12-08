@@ -1,0 +1,587 @@
+{
+  "id": "pW4xw6Qcz7lzCjOf",
+  "name": "Minerva – Environment Approvals",
+  "description": "Human approval gates for Minerva environments; promotes immediately on approval.",
+  "active": true,
+  "activeVersionId": "b20d7884-31dd-4972-83d7-622e5709c930",
+  "isArchived": false,
+  "versionCounter": 2,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "id": "a6fd4469-d23f-4e74-9717-33984e35e61e",
+      "name": "Approver Sign-in",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "formTitle": "Minerva Environment Approvals",
+        "formDescription": "Confirm registrations (Sandbox to Dev), sign off ingestion pipelines and product designs (Dev to UAT), or schedule production promotions. Approved items are promoted immediately.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Your email",
+              "fieldName": "approverEmail",
+              "fieldType": "email",
+              "requiredField": true,
+              "placeholder": "firstname_lastname@cargill.com"
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Show items awaiting approval",
+          "path": "minerva-approvals"
+        }
+      },
+      "webhookId": "000d7578-5504-423d-852f-3d9277456ba2"
+    },
+    {
+      "id": "80ea509a-8ab6-4a50-bd93-760308c79a78",
+      "name": "Load Pending Items",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT 'TEAM' AS OBJECT_TYPE, t.TEAM_ID AS OBJECT_ID, t.TEAM_NAME AS OBJECT_NAME, t.TEAM_NAME, t.ENV_STAGE, t.STAGE_STATUS FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t WHERE t.IS_ACTIVE AND t.ENV_STAGE = 'SBX' UNION ALL SELECT 'PRODUCT', p.PRODUCT_ID, p.PRODUCT_NAME, t.TEAM_NAME, p.ENV_STAGE, p.STAGE_STATUS FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = p.TEAM_ID WHERE p.IS_ACTIVE AND (p.ENV_STAGE IN ('SBX', 'DEV') OR (p.ENV_STAGE = 'UAT' AND p.STAGE_STATUS = 'NOMINATED')) ORDER BY 4, 1 DESC, 3"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "13b8848f-fb45-4dc4-b796-d0bde0fc7db8",
+      "name": "Build Decision Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r.OBJECT_ID);\nconst label = r => r.OBJECT_TYPE + ' | ' + r.OBJECT_NAME + ' | ' + r.ENV_STAGE + (r.STAGE_STATUS === 'NOMINATED' ? ' (nominated for PROD)' : '');\nconst opts = rows.map(r => ({ option: label(r) }));\nconst fields = rows.length ? [\n  { fieldType: 'html', html: '<p>' + rows.length + ' item(s) are waiting. You can only decide gates you are the assigned approver for.</p><ul><li><strong>Confirm registration</strong>: team or product in SBX, promotes to DEV now.</li><li><strong>Ingestion sign-off</strong> and <strong>Design sign-off</strong>: product in DEV, promotes to UAT as soon as both are approved.</li><li><strong>Schedule production</strong>: product nominated in UAT, promotes at the date and time you set.</li></ul>' },\n  { fieldLabel: 'Item', fieldName: 'item', fieldType: 'dropdown', requiredField: true, fieldOptions: { values: opts } },\n  { fieldLabel: 'Decision type', fieldName: 'gate', fieldType: 'dropdown', requiredField: true, fieldOptions: { values: [ { option: 'Confirm registration (Sandbox to Dev)' }, { option: 'Ingestion pipelines sign-off (Dev)' }, { option: 'Data product design sign-off (Dev)' }, { option: 'Schedule production promotion' } ] } },\n  { fieldLabel: 'Decision', fieldName: 'decision', fieldType: 'radio', requiredField: true, fieldOptions: { values: [ { option: 'Approve' }, { option: 'Reject' } ] } },\n  { fieldLabel: 'Production date and time (America/New_York)', fieldName: 'prodAt', fieldType: 'text', requiredField: false, placeholder: 'YYYY-MM-DD HH:MM, only for scheduling production' },\n  { fieldLabel: 'Comments', fieldName: 'comments', fieldType: 'textarea', requiredField: false }\n] : [ { fieldType: 'html', html: '<p>Nothing is waiting for approval right now.</p>' } ];\nreturn [{ json: { fields: JSON.stringify(fields), items: JSON.stringify(rows.map(r => Object.assign({ label: label(r) }, r))), count: rows.length } }];"
+      }
+    },
+    {
+      "id": "1a57a5ec-0f70-4261-8397-372301002dde",
+      "name": "Decision",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "operation": "page",
+        "defineForm": "json",
+        "jsonOutput": "={{ $json.fields }}",
+        "options": {
+          "formTitle": "Approve or Reject",
+          "buttonLabel": "Submit decision"
+        }
+      },
+      "webhookId": "df76ad1e-1d89-4b4d-9940-efb91032e5ba"
+    },
+    {
+      "id": "3d92947a-59aa-4063-b9c9-1dc3e3ab3b24",
+      "name": "Parse Selection",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = $input.first().json;\nconst items = JSON.parse($('Build Decision Page').first().json.items || '[]');\nconst pick = (k, l) => String(s[k] ?? s[l] ?? '').trim();\nconst sel = items.find(i => i.label === pick('item', 'Item')) || {};\nconst gmap = { 'Confirm registration (Sandbox to Dev)': 'REGISTRATION', 'Ingestion pipelines sign-off (Dev)': 'INGESTION', 'Data product design sign-off (Dev)': 'DESIGN', 'Schedule production promotion': 'PROD_SCHEDULE' };\nconst approver = String($('Approver Sign-in').first().json.approverEmail ?? $('Approver Sign-in').first().json['Your email'] ?? '').trim().toLowerCase();\nreturn [{ json: { approver, objectType: sel.OBJECT_TYPE || '', objectId: sel.OBJECT_ID || 'NONE', objectName: sel.OBJECT_NAME || '', stage: sel.ENV_STAGE || '', stageStatus: sel.STAGE_STATUS || '', gateType: gmap[pick('gate', 'Decision type')] || '', decision: pick('decision', 'Decision') === 'Approve' ? 'APPROVED' : 'REJECTED', prodAt: pick('prodAt', 'Production date and time (America/New_York)'), comments: pick('comments', 'Comments') } }];"
+      }
+    },
+    {
+      "id": "d016bb04-35e1-4c73-96e7-13a2a0317350",
+      "name": "Load Gate Context",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.ENV_STAGE AS TEAM_STAGE, p.PRODUCT_ID, p.ENV_STAGE AS PRODUCT_STAGE, p.STAGE_STATUS AS PRODUCT_STATUS, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('gate', a.GATE_TYPE, 'email', a.APPROVER_EMAIL))) FROM MINERVA_AGENTIC.TEAM_SETUP.APPROVER_ASSIGNMENT a WHERE a.TEAM_ID = t.TEAM_ID) AS ASSIGN_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('id', g.GATE_ID, 'gate', g.GATE_TYPE, 'stage', g.STAGE, 'decision', g.DECISION))) FROM MINERVA_AGENTIC.TEAM_SETUP.PROMOTION_GATE g WHERE g.IS_CURRENT AND g.OBJECT_ID = '{{ $json.objectId }}') AS GATES_JSON FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t LEFT JOIN MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p ON p.PRODUCT_ID = '{{ $json.objectId }}' WHERE t.TEAM_ID = '{{ $json.objectId }}' OR t.TEAM_ID = (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE PRODUCT_ID = '{{ $json.objectId }}')"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "28920c6b-dbe8-4677-8c3c-a47068881497",
+      "name": "Evaluate Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = $('Parse Selection').first().json;\nconst c = ($input.first() || { json: {} }).json;\nconst parse = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst isProduct = s.objectType === 'PRODUCT';\nconst stage = isProduct ? c.PRODUCT_STAGE : c.TEAM_STAGE;\nconst errors = [];\nif (!c.TEAM_ID) errors.push('Item not found.');\nif (!s.gateType) errors.push('Choose a decision type.');\nconst need = { REGISTRATION: ['SBX'], INGESTION: ['DEV'], DESIGN: ['DEV'], PROD_SCHEDULE: ['UAT'] }[s.gateType] || [];\nif (s.gateType && !need.includes(stage)) errors.push('A ' + s.gateType + ' decision is not possible while ' + s.objectName + ' is in ' + stage + '.');\nif (!isProduct && s.gateType && s.gateType !== 'REGISTRATION') errors.push('Teams only need a registration confirmation; pipeline, design and production decisions apply to data products.');\nif (s.gateType === 'PROD_SCHEDULE' && c.PRODUCT_STATUS !== 'NOMINATED') errors.push('This product has not passed UAT simulations yet, so it is not nominated for production.');\nif (isProduct && s.gateType === 'REGISTRATION' && s.decision === 'APPROVED' && c.TEAM_STAGE === 'SBX') errors.push('Confirm the team ' + c.TEAM_NAME + ' first; its data products are promoted after the team.');\nconst assigned = parse(c.ASSIGN_JSON).filter(a => a && a.gate === s.gateType).map(a => String(a.email).toLowerCase());\nconst members = parse(c.MEMBERS_JSON);\nconst defaults = { REGISTRATION: ['DATA_LEADER'], INGESTION: ['DATA_ENGINEER', 'ARCHITECT'], DESIGN: ['DATA_OWNER'], PROD_SCHEDULE: ['DATA_OWNER'] }[s.gateType] || [];\nlet basis = '';\nif (assigned.length) { if (assigned.includes(s.approver)) basis = 'APPROVER_ASSIGNMENT'; }\nelse if (members.some(m => m && String(m.email).toLowerCase() === s.approver && defaults.includes(m.role))) basis = 'DEFAULT_ROLE:' + defaults.join('/');\nif (s.gateType && !basis) errors.push(s.approver + ' is not the assigned ' + s.gateType + ' approver for ' + c.TEAM_NAME + '.');\nlet prodAtSql = '';\nif (s.gateType === 'PROD_SCHEDULE' && s.decision === 'APPROVED') {\n  if (!/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/.test(s.prodAt)) errors.push('Enter the production date and time as YYYY-MM-DD HH:MM.');\n  else prodAtSql = \"CONVERT_TIMEZONE('America/New_York', 'UTC', TO_TIMESTAMP_NTZ('\" + s.prodAt + \":00'))\";\n}\nif (errors.length) return [{ json: { ok: false, promote: false, message: errors.join(' '), statements: '[]' } }];\nconst gateId = uuid();\nconst sql = [];\nsql.push('UPDATE ' + T + \"PROMOTION_GATE SET IS_CURRENT = FALSE WHERE OBJECT_ID = '\" + esc(s.objectId) + \"' AND GATE_TYPE = '\" + s.gateType + \"' AND IS_CURRENT\");\nsql.push('INSERT INTO ' + T + \"PROMOTION_GATE (GATE_ID, OBJECT_TYPE, OBJECT_ID, OBJECT_NAME, TEAM_ID, STAGE, GATE_TYPE, DECISION, APPROVER_EMAIL, APPROVER_BASIS, COMMENTS, DECIDED_AT) SELECT '\" + gateId + \"', '\" + s.objectType + \"', '\" + esc(s.objectId) + \"', '\" + esc(s.objectName) + \"', '\" + esc(c.TEAM_ID) + \"', '\" + stage + \"', '\" + s.gateType + \"', '\" + s.decision + \"', '\" + esc(s.approver) + \"', '\" + esc(basis) + \"', '\" + esc(s.comments) + \"', CURRENT_TIMESTAMP()\");\nlet promote = false, toEnv = '', gateIds = gateId, message = '';\nif (s.decision === 'REJECTED') {\n  message = s.gateType + ' rejected for ' + s.objectName + '. It stays in ' + stage + '.';\n} else if (s.gateType === 'REGISTRATION') {\n  promote = true; toEnv = 'DEV';\n} else if (s.gateType === 'INGESTION' || s.gateType === 'DESIGN') {\n  const other = s.gateType === 'INGESTION' ? 'DESIGN' : 'INGESTION';\n  const og = parse(c.GATES_JSON).find(g => g && g.gate === other && g.stage === 'DEV' && g.decision === 'APPROVED');\n  if (og) { promote = true; toEnv = 'UAT'; gateIds = og.id + ',' + gateId; }\n  else message = s.gateType + ' approved for ' + s.objectName + '. It moves to UAT as soon as the ' + other + ' sign-off is approved.';\n} else if (s.gateType === 'PROD_SCHEDULE') {\n  const sid = uuid();\n  sql.push('INSERT INTO ' + T + \"PROMOTION_SCHEDULE (SCHEDULE_ID, PRODUCT_ID, SCHEDULED_FOR, SCHEDULED_BY, GATE_ID, STATUS) SELECT '\" + sid + \"', '\" + esc(s.objectId) + \"', \" + prodAtSql + \", '\" + esc(s.approver) + \"', '\" + gateId + \"', 'PENDING'\");\n  sql.push('UPDATE ' + T + \"DATA_PRODUCT SET STAGE_STATUS = 'SCHEDULED', STAGE_UPDATED_AT = CURRENT_TIMESTAMP() WHERE PRODUCT_ID = '\" + esc(s.objectId) + \"'\");\n  sql.push('INSERT INTO ' + T + \"PROMOTION_EVENT (OBJECT_TYPE, OBJECT_ID, OBJECT_NAME, TEAM_ID, FROM_ENV, TO_ENV, EVENT_TYPE, TRIGGER_TYPE, APPROVER_EMAIL, GATE_IDS, EVENT_AT) SELECT 'PRODUCT', '\" + esc(s.objectId) + \"', '\" + esc(s.objectName) + \"', '\" + esc(c.TEAM_ID) + \"', 'UAT', 'PROD', 'PROD_SCHEDULED', 'HUMAN_APPROVAL', '\" + esc(s.approver) + \"', '\" + gateId + \"', CURRENT_TIMESTAMP()\");\n  message = s.objectName + ' is scheduled for production at ' + s.prodAt + ' America/New_York. It is promoted automatically at that time.';\n}\nreturn [{ json: { ok: true, promote, toEnv, gateIds, message, objectType: s.objectType, objectId: s.objectId, objectName: s.objectName, approver: s.approver, statements: JSON.stringify(sql) } }];"
+      }
+    },
+    {
+      "id": "9b2e0951-3c4d-4d7d-be9f-c42873218884",
+      "name": "Gate Statements",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = JSON.parse($input.first().json.statements || '[]');\nreturn (s.length ? s : ['SELECT 1']).map(sql => ({ json: { sql } }));"
+      }
+    },
+    {
+      "id": "9b052907-3aae-47b3-b21b-ffdceabb44bd",
+      "name": "Record Gate",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1792,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "ae273d02-cdf2-4af9-9bfa-6f25dcbc1863",
+      "name": "Promote Now?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Evaluate Decision').first().json.promote }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "a62542f3-fa64-4ac1-b004-0d68fbc962fd",
+      "name": "Promote",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2240,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Fg7CyhoABAuDTlgG",
+          "cachedResultName": "Minerva – Environment Promoter"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "objectType": "={{ $('Evaluate Decision').first().json.objectType }}",
+            "objectId": "={{ $('Evaluate Decision').first().json.objectId }}",
+            "toEnv": "={{ $('Evaluate Decision').first().json.toEnv }}",
+            "approverEmail": "={{ $('Evaluate Decision').first().json.approver }}",
+            "triggerType": "HUMAN_APPROVAL",
+            "gateIds": "={{ $('Evaluate Decision').first().json.gateIds }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "objectType",
+              "displayName": "objectType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "objectId",
+              "displayName": "objectId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "toEnv",
+              "displayName": "toEnv",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "approverEmail",
+              "displayName": "approverEmail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "triggerType",
+              "displayName": "triggerType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "gateIds",
+              "displayName": "gateIds",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e53875d2-3ac4-44d6-8e2b-37419df63db0",
+      "name": "Promoted Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2464,
+        0
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "={{ $json.ok ? 'Promoted' : 'Promotion failed' }}",
+        "completionMessage": "={{ $json.ok ? ($json.objectName + ' was promoted from ' + $json.fromEnv + ' to ' + $json.toEnv + '. Your approval and the time were recorded in Snowflake.') : ('Your decision was recorded, but the promotion failed: ' + $json.errors) }}"
+      },
+      "webhookId": "24ddf356-933a-41d8-a336-422983164d99"
+    },
+    {
+      "id": "84cb235c-46c1-4d16-849e-970531a820e4",
+      "name": "Decision Page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.6,
+      "position": [
+        2240,
+        192
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "={{ $('Evaluate Decision').first().json.ok ? 'Decision recorded' : 'Not recorded' }}",
+        "completionMessage": "={{ $('Evaluate Decision').first().json.message }}"
+      },
+      "webhookId": "50e1b45d-7410-44ee-8189-29d20829a515"
+    },
+    {
+      "id": "962ab848-60db-4e0a-808e-2b092e63ef7e",
+      "name": "Notify Decision",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2400,
+        200
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Notifier (trial-mode aware)",
+          "mode": "id",
+          "value": "7OmumMNCTE8yiiB4"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "eventType",
+              "id": "eventType",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "to",
+              "id": "to",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "audience",
+              "id": "audience",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "subject",
+              "id": "subject",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "body",
+              "id": "body",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "audience": "TEAM_LEADS",
+            "body": "={{ '<h3>' + $('Parse Selection').first().json.objectName + '</h3><ul><li>Decision: ' + $('Parse Selection').first().json.gateType + ' ' + $('Parse Selection').first().json.decision + '</li><li>By: ' + $('Parse Selection').first().json.approver + '</li><li>At: ' + new Date().toISOString() + '</li></ul><p>' + $('Evaluate Decision').first().json.message + '</p>' }}",
+            "eventType": "={{ $('Evaluate Decision').first().json.ok ? 'GATE_DECISION' : 'GATE_DECISION_REJECTED_INPUT' }}",
+            "subject": "={{ 'Decision ' + ($('Evaluate Decision').first().json.ok ? 'recorded' : 'not recorded') + ': ' + $('Parse Selection').first().json.objectName + ' (' + $('Parse Selection').first().json.gateType + ' ' + $('Parse Selection').first().json.decision + ')' }}",
+            "teamId": "={{ $('Load Gate Context').first().json.TEAM_ID || '' }}",
+            "to": "={{ $('Parse Selection').first().json.approver }}"
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Approver Sign-in": {
+      "main": [
+        [
+          {
+            "node": "Load Pending Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Pending Items": {
+      "main": [
+        [
+          {
+            "node": "Build Decision Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Decision Page": {
+      "main": [
+        [
+          {
+            "node": "Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision": {
+      "main": [
+        [
+          {
+            "node": "Parse Selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Selection": {
+      "main": [
+        [
+          {
+            "node": "Load Gate Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Gate Context": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Decision": {
+      "main": [
+        [
+          {
+            "node": "Gate Statements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate Statements": {
+      "main": [
+        [
+          {
+            "node": "Record Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Gate": {
+      "main": [
+        [
+          {
+            "node": "Promote Now?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Promote Now?": {
+      "main": [
+        [
+          {
+            "node": "Promote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Promote": {
+      "main": [
+        [
+          {
+            "node": "Promoted Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Decision": {
+      "main": [
+        [
+          {
+            "node": "Decision Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

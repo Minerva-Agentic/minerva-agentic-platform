@@ -5,3 +5,6 @@
 __pycache__/
 .DS_Store
 node_modules/
+
+# Env template is tracked on purpose (CLAUDE.md); this line only matters if it is ever untracked.
+.env.example

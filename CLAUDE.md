@@ -6,6 +6,7 @@ This repo holds the design and code for the Minerva agentic platform. Runtime is
 1. `docs/decisions-and-handoff.md`: decisions (DEC-xx), build inventory with IDs, known gaps, and the handoff plan. Start here.
 2. `docs/environments.md`, `docs/policy-rules.md` (v1), `docs/policy-optimizations.md` (v2 tiers).
 3. `docs/org-changes.md`: the register of organizational changes (OC-xx).
+4. `docs/naming-conventions.md`: Minerva naming translated to Snowflake (DEC-24). Every object name comes from `DATA_PRODUCT.RESOLVED_NAMES`; never hand-build names.
 
 ## Standing rules
 - **Log every departure from the human-first Minerva operating model** as a new `OC-nn` entry in `docs/org-changes.md`. Never delete entries; mark them Superseded.

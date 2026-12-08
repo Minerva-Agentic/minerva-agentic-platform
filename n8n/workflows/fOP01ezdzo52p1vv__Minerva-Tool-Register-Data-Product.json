@@ -1,0 +1,590 @@
+{
+  "id": "fOP01ezdzo52p1vv",
+  "name": "Minerva Tool – Register Data Product",
+  "description": "Orchestrator tool. Register a data product for an existing team (draft fields).",
+  "active": true,
+  "activeVersionId": "b4e31ecc-e1ae-4bf0-9c3c-d88060ccd85a",
+  "isArchived": false,
+  "versionCounter": 4,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "37a9c7b6-5a69-430c-8fc7-6f4838ac9dd8",
+      "name": "Register Product Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "teamName",
+              "type": "string"
+            },
+            {
+              "name": "displayName",
+              "type": "string"
+            },
+            {
+              "name": "description",
+              "type": "string"
+            },
+            {
+              "name": "businessPurpose",
+              "type": "string"
+            },
+            {
+              "name": "productOwner",
+              "type": "string"
+            },
+            {
+              "name": "classification",
+              "type": "string"
+            },
+            {
+              "name": "domain",
+              "type": "string"
+            },
+            {
+              "name": "sourceSystems",
+              "type": "string"
+            },
+            {
+              "name": "outputPorts",
+              "type": "string"
+            },
+            {
+              "name": "refreshSla",
+              "type": "string"
+            },
+            {
+              "name": "consumers",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fbe8c87f-772d-46c1-a17a-f3a63d9ddb90",
+      "name": "Load Product Context",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE IS_ACTIVE AND TEAM_NAME = UPPER('{{ String($json.teamName || '').replace(/'/g, '') }}')) AS TEAM_ID, (SELECT TO_JSON(ARRAY_AGG(p.PRODUCT_NAME)) FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p) AS PRODUCT_NAMES, (SELECT CONFIG_VALUE FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG WHERE CONFIG_KEY = 'TEST_EMAIL_ALLOWLIST') AS TEST_EMAILS"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "eb79843d-ee6b-40e0-8156-06be39c53006",
+      "name": "Plan Product",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = $('Register Product Request').first().json;\nconst c = $input.first().json;\nconst parse = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });\nconst re = /^[a-z]+(-[a-z]+)*_[a-z]+(-[a-z]+)*@cargill[.]com$/;\nconst testEmails = String(c.TEST_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);\nconst teamName = String(s.teamName || '').trim().toUpperCase();\nconst displayName = String(s.displayName || '').trim();\nconst owner = String(s.productOwner || '').trim().toLowerCase();\nconst allowed = ['Public', 'Internal', 'Confidential', 'Restricted'];\nconst cls = allowed.find(a => a.toLowerCase() === String(s.classification || '').trim().toLowerCase());\nconst errors = [];\nif (!c.TEAM_ID) errors.push('Team ' + teamName + ' was not found.');\nif (!displayName) errors.push('Data product name is required.');\nif (!String(s.description || '').trim()) errors.push('Description is required.');\nif (!re.test(owner) && !testEmails.includes(owner)) errors.push('Product owner ' + owner + ' is not firstname_lastname@cargill.com.');\nif (!cls) errors.push('Classification must be Public, Internal, Confidential or Restricted.');\nconst shortName = displayName.toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');\nconst productName = teamName + '__' + shortName;\nif (parse(c.PRODUCT_NAMES).includes(productName)) errors.push('A data product named ' + productName + ' already exists.');\nif (errors.length) return [{ json: { valid: false, errors, productName } }];\nconst autoApproved = cls === 'Public' || cls === 'Internal';\nconst approval = autoApproved ? 'AUTO_APPROVED' : 'PENDING_APPROVAL';\nconst productId = uuid();\nconst requestId = uuid();\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst rec = [productId, c.TEAM_ID, productName, shortName, displayName, s.description, s.businessPurpose, owner, cls, s.domain, s.sourceSystems, s.outputPorts, s.refreshSla, s.consumers];\nconst sql = [];\nsql.push('INSERT INTO ' + T + \"DATA_PRODUCT (PRODUCT_ID, TEAM_ID, PRODUCT_NAME, SHORT_NAME, DISPLAY_NAME, DESCRIPTION, BUSINESS_PURPOSE, PRODUCT_OWNER, CLASSIFICATION, DOMAIN, SOURCE_SYSTEMS, OUTPUT_PORTS, REFRESH_SLA, CONSUMERS, STATUS, APPROVAL_STATUS, SOURCE) SELECT '\" + rec.map(esc).join(\"', '\") + \"', 'REGISTERED', '\" + approval + \"', 'AGENT'\");\nconst payload = { productId, productName, displayName, teamName, owner, classification: cls, approval, domain: s.domain || '', via: 'orchestrator' };\nsql.push('INSERT INTO ' + T + \"TEAM_REQUEST (REQUEST_ID, TEAM_ID, REQUEST_TYPE, STATUS, PAYLOAD, SOURCE) SELECT '\" + requestId + \"', '\" + esc(c.TEAM_ID) + \"', 'PRODUCT_NEW', '\" + (autoApproved ? 'COMPLETED' : 'PENDING_APPROVAL') + \"', PARSE_JSON('\" + esc(JSON.stringify(payload)) + \"'), 'AGENT'\");\nsql.push('INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(c.TEAM_ID) + \"', '\" + requestId + \"', 'PRODUCT_REGISTERED', 'orchestrator-agent', PARSE_JSON('\" + esc(JSON.stringify({ productId, productName, classification: cls, approval, approvedInChat: true })) + \"'), 'AGENT'\");\nreturn [{ json: { valid: true, autoApproved, approval, teamId: c.TEAM_ID, productId, productName, classification: cls, requestId, statements: sql } }];"
+      }
+    },
+    {
+      "id": "e3c101e8-5698-4e50-a56e-c8ee340b35d1",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "b12a39f6-024c-45c6-9d8d-1192b2d611d3",
+      "name": "One Statement Per Item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.first().json.statements.map(sql => ({ json: { sql } }));"
+      }
+    },
+    {
+      "id": "2b26a25c-778b-46f4-8c01-dbae4756e978",
+      "name": "Apply Product",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "3ad50d8c-c612-405e-b34b-5791c767351c",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Plan Product').first().json;\nreturn [{ json: p.autoApproved ? { status: 'registered_in_sandbox', productName: p.productName, classification: p.classification, approval: p.approval, environment: 'SBX', productId: p.productId, requestId: p.requestId, next: 'Registered in SANDBOX with a product card PR. No schema yet: the product is promoted to DEV (schema created) as soon as the team registration approver confirms it in the Minerva Environment Approvals form.' } : { status: 'pending_classification_approval', productName: p.productName, classification: p.classification, approval: p.approval, environment: 'SBX', productId: p.productId, requestId: p.requestId, next: 'Confidential/Restricted: waiting for the Data Owner classification approval; it then sits in SANDBOX until its registration is confirmed for DEV.' } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "8cee2b33-0e0f-44bb-a0ab-59831acce3b1",
+      "name": "Errors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $input.first().json;\nreturn [{ json: { status: 'rejected', productName: p.productName, errors: p.errors } }];"
+      }
+    },
+    {
+      "id": "f3404605-01ef-4a44-895f-d8cc9045aaa4",
+      "name": "Auto-approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $('Plan Product').first().json.autoApproved }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "472f2c75-2fde-488c-a8b8-b4e667959c65",
+      "name": "Provision Schema",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1560,
+        -200
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Product Provisioner",
+          "mode": "id",
+          "value": "LUgsiwXiDn1qEE6G"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "productId",
+              "id": "productId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "requestId",
+              "id": "requestId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "actor",
+              "id": "actor",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "actor": "orchestrator-agent",
+            "productId": "={{ $('Plan Product').first().json.productId }}",
+            "requestId": "={{ $('Plan Product').first().json.requestId }}"
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "cf34e9dc-05da-4d47-b0b8-c6e6f60696d1",
+      "name": "Publish Product",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1780,
+        -200
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Git Publisher (area repos)",
+          "mode": "id",
+          "value": "TmHY0z2rNeodo0mw"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "requestId",
+              "id": "requestId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "productId",
+              "id": "productId",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "productId": "={{ $('Plan Product').first().json.productId }}",
+            "requestId": "={{ $('Plan Product').first().json.requestId }}",
+            "teamId": "={{ $('Plan Product').first().json.teamId }}"
+          }
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "b6aeaa16-d10d-4d04-926a-c17fda64f7e5",
+      "name": "Notify Registration",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Notifier (trial-mode aware)",
+          "mode": "id",
+          "value": "7OmumMNCTE8yiiB4"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "eventType",
+              "id": "eventType",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "to",
+              "id": "to",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "audience",
+              "id": "audience",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "subject",
+              "id": "subject",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "body",
+              "id": "body",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "audience": "APPROVER:REGISTRATION",
+            "body": "={{ '<h3>New data product registered in SANDBOX</h3><ul><li>Product: ' + $('Plan Product').first().json.productName + '</li><li>Classification: ' + $('Plan Product').first().json.classification + '</li><li>Request ID: ' + $('Plan Product').first().json.requestId + '</li></ul><p>Confirm it in the <a href=\"https://jdsmithsandboxhdsi.app.n8n.cloud/form/minerva-approvals\">Minerva Environment Approvals</a> form to promote it to DEV immediately.</p>' }}",
+            "eventType": "PRODUCT_REGISTERED_SANDBOX",
+            "subject": "={{ 'Awaiting your confirmation: ' + $('Plan Product').first().json.productName + ' (Sandbox)' }}",
+            "teamId": "={{ $('Plan Product').first().json.teamId }}",
+            "to": ""
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Register Product Request": {
+      "main": [
+        [
+          {
+            "node": "Load Product Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Product Context": {
+      "main": [
+        [
+          {
+            "node": "Plan Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Product": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "One Statement Per Item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Statement Per Item": {
+      "main": [
+        [
+          {
+            "node": "Apply Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Product": {
+      "main": [
+        [
+          {
+            "node": "Auto-approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto-approved?": {
+      "main": [
+        [
+          {
+            "node": "Provision Schema",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provision Schema": {
+      "main": [
+        [
+          {
+            "node": "Publish Product",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish Product": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Notify Registration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

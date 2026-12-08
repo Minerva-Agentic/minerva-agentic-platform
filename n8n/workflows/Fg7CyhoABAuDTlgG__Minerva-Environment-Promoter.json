@@ -1,0 +1,344 @@
+{
+  "id": "Fg7CyhoABAuDTlgG",
+  "name": "Minerva – Environment Promoter",
+  "description": "Promotes a team or data product to the next environment and records the timestamp and approver.",
+  "active": true,
+  "activeVersionId": "bf73b569-36ea-4ef4-8cc4-2c01ee4c2686",
+  "isArchived": false,
+  "versionCounter": 3,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "ba3fb58b-86d6-4108-a088-97d26af757f7",
+      "name": "Promotion Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "objectType",
+              "type": "string"
+            },
+            {
+              "name": "objectId",
+              "type": "string"
+            },
+            {
+              "name": "toEnv",
+              "type": "string"
+            },
+            {
+              "name": "approverEmail",
+              "type": "string"
+            },
+            {
+              "name": "triggerType",
+              "type": "string"
+            },
+            {
+              "name": "gateIds",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bfb196c7-565f-40fe-98fd-37ae99dafbc1",
+      "name": "Load Promotion Context",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.ENV_STAGE AS TEAM_STAGE, p.PRODUCT_ID, p.PRODUCT_NAME, COALESCE(p.SHORT_NAME, SPLIT_PART(p.PRODUCT_NAME, '__', 2)) AS SHORT_NAME, p.ENV_STAGE AS PRODUCT_STAGE, p.CLASSIFICATION, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t LEFT JOIN MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p ON p.TEAM_ID = t.TEAM_ID AND p.PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? $json.objectId : 'NONE' }}' WHERE t.TEAM_ID = '{{ $json.objectType === 'TEAM' ? $json.objectId : 'NONE' }}' OR t.TEAM_ID = (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? $json.objectId : 'NONE' }}')"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "7571229e-6d12-4e08-8985-d26bec74b92f",
+      "name": "Plan Promotion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('Promotion Request').first().json;\nconst c = $input.first().json || {};\nconst parse = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };\nconst order = ['SBX', 'DEV', 'UAT', 'PROD'];\nconst X = String(req.toEnv || '').toUpperCase();\nconst type = String(req.objectType || '').toUpperCase();\nconst isProduct = type === 'PRODUCT';\nconst from = isProduct ? c.PRODUCT_STAGE : c.TEAM_STAGE;\nlet reason = '';\nif (!c.TEAM_ID || (isProduct && !c.PRODUCT_ID)) reason = 'Object not found.';\nelse if (order.indexOf(X) < 1) reason = 'Target environment must be DEV, UAT or PROD.';\nelse if (order.indexOf(from) !== order.indexOf(X) - 1) reason = 'Cannot promote from ' + from + ' to ' + X + '.';\nelse if (!isProduct && X !== 'DEV') reason = 'Teams are promoted only from SBX to DEV; products move to UAT and PROD.';\nelse if (isProduct && X === 'DEV' && c.TEAM_STAGE === 'SBX') reason = 'The team ' + c.TEAM_NAME + ' must be confirmed and promoted to DEV before its data products.';\nconst base = { valid: !reason, reason, type, objectId: isProduct ? c.PRODUCT_ID : c.TEAM_ID, objectName: isProduct ? c.PRODUCT_NAME : c.TEAM_NAME, teamId: c.TEAM_ID, fromEnv: from || '', toEnv: X };\nif (reason) return [{ json: Object.assign({}, base, { kind: 'noop', sql: 'SELECT 1' }) }];\nconst clean = s => String(s).toUpperCase().replace(/[^A-Z0-9_]/g, '_');\nconst N = clean(c.TEAM_NAME);\nconst DB = N + '_' + X, WH = DB + '_WH', R = DB + '_READER', E = DB + '_ENGINEER', P = DB + '_PROC';\nconst cm = \"COMMENT = 'Minerva \" + X + \" environment for \" + N + \" (managed by n8n promoter)'\";\nconst out = [];\nconst add = (kind, sql, extra) => out.push({ json: Object.assign({}, base, { kind, sql }, extra || {}) });\nadd('env', 'CREATE ROLE IF NOT EXISTS ' + R + ' ' + cm);\nadd('env', 'CREATE ROLE IF NOT EXISTS ' + E + ' ' + cm);\nadd('env', 'CREATE ROLE IF NOT EXISTS ' + P + \" COMMENT = 'Programmatic (Proc) role for \" + DB + \"; service identities only'\");\nadd('env', 'GRANT ROLE ' + R + ' TO ROLE ' + E);\nadd('env', 'GRANT ROLE ' + R + ' TO ROLE ' + P);\nadd('env', 'GRANT ROLE ' + E + ' TO ROLE SYSADMIN');\nadd('env', 'GRANT ROLE ' + P + ' TO ROLE SYSADMIN');\nadd('env', 'GRANT ROLE ' + P + ' TO ROLE N8N_AGENT_ROLE');\nadd('env', 'CREATE DATABASE IF NOT EXISTS ' + DB + ' ' + cm);\nadd('env', 'CREATE WAREHOUSE IF NOT EXISTS ' + WH + \" WITH WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE \" + cm);\nadd('env', 'GRANT USAGE ON WAREHOUSE ' + WH + ' TO ROLE ' + R);\nadd('env', 'GRANT USAGE ON WAREHOUSE ' + WH + ' TO ROLE ' + P);\nadd('env', 'GRANT USAGE ON DATABASE ' + DB + ' TO ROLE ' + R);\nadd('env', 'GRANT USAGE ON FUTURE SCHEMAS IN DATABASE ' + DB + ' TO ROLE ' + R);\nadd('env', 'GRANT SELECT ON FUTURE TABLES IN DATABASE ' + DB + ' TO ROLE ' + R);\nadd('env', 'GRANT SELECT ON FUTURE VIEWS IN DATABASE ' + DB + ' TO ROLE ' + R);\nadd('env', 'GRANT CREATE SCHEMA ON DATABASE ' + DB + ' TO ROLE ' + P);\nif (X === 'DEV') {\n  add('env', 'GRANT CREATE SCHEMA ON DATABASE ' + DB + ' TO ROLE ' + E);\n  add('env', 'GRANT CREATE TABLE, CREATE VIEW ON FUTURE SCHEMAS IN DATABASE ' + DB + ' TO ROLE ' + E);\n}\nadd('env', 'GRANT OWNERSHIP ON DATABASE ' + DB + ' TO ROLE ' + P + ' COPY CURRENT GRANTS');\nadd('env', 'GRANT OWNERSHIP ON WAREHOUSE ' + WH + ' TO ROLE ' + P + ' COPY CURRENT GRANTS');\nconst eng = ['DATA_ENGINEER', 'ARCHITECT'];\nconst seen = new Set();\nfor (const m of parse(c.MEMBERS_JSON)) {\n  if (!m || !m.email) continue;\n  const role = (eng.includes(m.role) && X !== 'PROD') ? E : R;\n  const k = role + '|' + m.email;\n  if (seen.has(k)) continue;\n  seen.add(k);\n  add('member', 'GRANT ROLE ' + role + ' TO USER \"' + String(m.email).toUpperCase() + '\"', { email: m.email });\n}\nconst objects = { database: DB, warehouse: WH, roles: [R, E, P] };\nif (isProduct) {\n  const S = DB + '.' + clean(c.SHORT_NAME);\n  objects.schema = S;\n  add('product', 'CREATE SCHEMA IF NOT EXISTS ' + S + \" WITH MANAGED ACCESS COMMENT = 'Minerva data product \" + c.PRODUCT_NAME + \" in \" + X + \" (\" + (c.CLASSIFICATION || 'unclassified') + \")'\");\n  add('product', 'GRANT USAGE ON SCHEMA ' + S + ' TO ROLE ' + R);\n  add('product', 'GRANT SELECT ON FUTURE TABLES IN SCHEMA ' + S + ' TO ROLE ' + R);\n  add('product', 'GRANT SELECT ON FUTURE VIEWS IN SCHEMA ' + S + ' TO ROLE ' + R);\n  add('product', 'GRANT CREATE TABLE, CREATE VIEW ON SCHEMA ' + S + ' TO ROLE ' + P);\n  if (X === 'DEV') add('product', 'GRANT CREATE TABLE, CREATE VIEW ON SCHEMA ' + S + ' TO ROLE ' + E);\n  add('product', 'GRANT OWNERSHIP ON SCHEMA ' + S + ' TO ROLE ' + P + ' COPY CURRENT GRANTS');\n}\nreturn out.map(o => { o.json.objects = JSON.stringify(objects); return o; });"
+      }
+    },
+    {
+      "id": "fb927754-bdc7-4bd6-9e77-88afaa73023e",
+      "name": "Run Promotion SQL",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "ce8c22a7-a9aa-4434-82ec-a9033c8385ef",
+      "name": "Record Promotion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const req = $('Promotion Request').first().json;\nconst planned = $('Plan Promotion').all().map(i => i.json);\nconst res = $input.all().map(i => i.json);\nconst p0 = planned[0];\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst errors = [], warnings = [];\nconst grantFail = {};\nplanned.forEach((x, i) => {\n  const e = res[i] && res[i].error;\n  if (!e) return;\n  const msg = String(e.message || e.description || e).slice(0, 300);\n  if (/already exists/i.test(msg)) return;\n  if (x.kind === 'member') { warnings.push({ email: x.email, error: msg }); grantFail[i] = msg; } else errors.push({ sql: x.sql.slice(0, 200), error: msg });\n});\nif (!p0.valid) errors.push({ error: p0.reason });\nconst ok = p0.valid && errors.length === 0;\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst approver = String(req.approverEmail || '').toLowerCase();\nconst trig = String(req.triggerType || 'HUMAN_APPROVAL').toUpperCase();\nconst status = { DEV: 'IN_DEV', UAT: 'IN_UAT', PROD: 'LIVE' }[p0.toEnv] || 'PROMOTED';\nconst table = p0.type === 'PRODUCT' ? 'DATA_PRODUCT' : 'TEAM';\nconst key = p0.type === 'PRODUCT' ? 'PRODUCT_ID' : 'TEAM_ID';\nconst out = [];\nif (ok) out.push('UPDATE ' + T + table + \" SET ENV_STAGE = '\" + p0.toEnv + \"', STAGE_STATUS = '\" + status + \"', STAGE_UPDATED_AT = CURRENT_TIMESTAMP() WHERE \" + key + \" = '\" + esc(p0.objectId) + \"'\");\nout.push('INSERT INTO ' + T + \"PROMOTION_EVENT (OBJECT_TYPE, OBJECT_ID, OBJECT_NAME, TEAM_ID, FROM_ENV, TO_ENV, EVENT_TYPE, TRIGGER_TYPE, APPROVER_EMAIL, GATE_IDS, SNOWFLAKE_OBJECTS, ERRORS, EVENT_AT) SELECT '\" + esc(p0.type) + \"', '\" + esc(p0.objectId || req.objectId) + \"', '\" + esc(p0.objectName) + \"', '\" + esc(p0.teamId) + \"', '\" + esc(p0.fromEnv) + \"', '\" + esc(p0.toEnv) + \"', '\" + (ok ? 'PROMOTED' : 'PROMOTION_FAILED') + \"', '\" + esc(trig) + \"', '\" + esc(approver) + \"', '\" + esc(req.gateIds || '') + \"', PARSE_JSON('\" + esc(p0.objects || '{}') + \"'), PARSE_JSON('\" + esc(JSON.stringify({ errors, warnings })) + \"'), CURRENT_TIMESTAMP()\");\nif (p0.teamId) out.push('INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(p0.teamId) + \"', '\" + (ok ? 'ENV_PROMOTED' : 'ENV_PROMOTION_FAILED') + \"', '\" + esc(approver || 'promoter') + \"', PARSE_JSON('\" + esc(JSON.stringify({ object: p0.objectName, type: p0.type, from: p0.fromEnv, to: p0.toEnv, trigger: trig, gateIds: req.gateIds || '', errors, warnings })) + \"'), 'AGENT'\");\n// Change record (ServiceNow stand-in, OC-12)\nconst hex = n => { let s = ''; for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };\nconst changeId = hex(8) + '-' + hex(4) + '-4' + hex(3) + '-a' + hex(3) + '-' + hex(12);\nconst chgType = trig === 'EMERGENCY' ? 'EMERGENCY' : (p0.toEnv === 'DEV' ? 'STANDARD' : 'NORMAL');\nconst risk = { DEV: 'LOW', UAT: 'MEDIUM', PROD: 'HIGH' }[p0.toEnv] || 'LOW';\nconst source = trig === 'SCHEDULED' ? 'PROD_SCHEDULE' : (trig === 'HUMAN_APPROVAL' ? 'APPROVAL_GATE' : trig);\nconst memberItems = planned.map((x, i) => ({ x, i })).filter(o => o.x.kind === 'member');\nconst validation = { promoted: ok, statementsRun: planned.length, failedStatements: errors.length, memberGrants: memberItems.length, memberGrantFailures: warnings.length, checkedAt: new Date().toISOString() };\nconst evidence = { snowflakeObjects: JSON.parse(p0.objects || '{}'), gateIds: req.gateIds || '', trigger: trig, n8nExecution: $execution.id, errors };\nout.push('INSERT INTO ' + T + \"CHANGE_REQUEST (CHANGE_ID, CHANGE_TYPE, STATE, CLOSE_CODE, RISK, SHORT_DESCRIPTION, CI_TYPE, CI_ID, CI_NAME, TEAM_ID, FROM_ENV, TO_ENV, REQUESTED_BY, APPROVED_BY, APPROVAL_SOURCE, GATE_IDS, ACTUAL_START, ACTUAL_END, VALIDATION, EVIDENCE, CLOSED_AT) SELECT '\" + changeId + \"', '\" + chgType + \"', 'CLOSED', '\" + (ok ? 'SUCCESSFUL' : 'FAILED') + \"', '\" + risk + \"', '\" + esc('Promote ' + (p0.objectName || req.objectId) + ' ' + p0.fromEnv + ' -> ' + p0.toEnv) + \"', '\" + esc(p0.type) + \"', '\" + esc(p0.objectId || req.objectId) + \"', '\" + esc(p0.objectName) + \"', '\" + esc(p0.teamId) + \"', '\" + esc(p0.fromEnv) + \"', '\" + esc(p0.toEnv) + \"', 'Minerva Orchestrator', '\" + esc(approver || 'automated') + \"', '\" + esc(source) + \"', '\" + esc(req.gateIds || '') + \"', DATEADD('second', -10, CURRENT_TIMESTAMP()), CURRENT_TIMESTAMP(), PARSE_JSON('\" + esc(JSON.stringify(validation)) + \"'), PARSE_JSON('\" + esc(JSON.stringify(evidence)) + \"'), CURRENT_TIMESTAMP()\");\n// Access grant log (SailPoint stand-in, OC-06)\nfor (const o of memberItems) {\n  const role = (o.x.sql.match(/GRANT ROLE (\\S+) TO USER/) || [])[1] || '';\n  const level = /_ENGINEER$/.test(role) ? 'ENGINEER' : 'READER';\n  const failed = grantFail[o.i];\n  out.push('INSERT INTO ' + T + \"ACCESS_GRANT_LOG (MEMBER_EMAIL, SNOWFLAKE_ROLE, TEAM_ID, ENV, ACCESS_LEVEL, JUSTIFICATION, APPROVED_BY, APPROVAL_SOURCE, CHANGE_ID, STATUS, ERROR, EXPIRES_AT) SELECT '\" + esc(String(o.x.email).toLowerCase()) + \"', '\" + esc(role) + \"', '\" + esc(p0.teamId) + \"', '\" + esc(p0.toEnv) + \"', '\" + level + \"', '\" + esc('Team membership in ' + p0.objectName + ' (persona matrix); promotion to ' + p0.toEnv) + \"', '\" + esc(approver || 'automated') + \"', '\" + esc(source) + \"', '\" + changeId + \"', '\" + (failed ? 'FAILED' : 'GRANTED') + \"', \" + (failed ? \"'\" + esc(failed) + \"'\" : 'NULL') + \", DATEADD('month', 12, CURRENT_TIMESTAMP())\");\n}\nreturn out.map(sql => ({ json: { sql, ok, changeId, objectName: p0.objectName, fromEnv: p0.fromEnv, toEnv: p0.toEnv, errors: JSON.stringify(errors), warnings: JSON.stringify(warnings), objects: p0.objects || '{}' } }));"
+      }
+    },
+    {
+      "id": "f081783f-fa25-4fdd-aef5-bf22dcb25dc5",
+      "name": "Save Promotion Record",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "ee3ffdae-b9cb-42f4-89ef-c3c8d9e668f0",
+      "name": "Promotion Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const r = $('Record Promotion').first().json;\nreturn [{ json: { ok: r.ok, changeId: r.changeId, objectName: r.objectName, fromEnv: r.fromEnv, toEnv: r.toEnv, errors: r.errors, warnings: r.warnings, objects: r.objects } }];"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "e12fd440-b79c-4c2f-b2f9-93613166690e",
+      "name": "Notify Promotion",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1560,
+        0
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Notifier (trial-mode aware)",
+          "mode": "id",
+          "value": "7OmumMNCTE8yiiB4"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "eventType",
+              "id": "eventType",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "to",
+              "id": "to",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "audience",
+              "id": "audience",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "subject",
+              "id": "subject",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "body",
+              "id": "body",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "audience": "TEAM_LEADS",
+            "body": "={{ '<h3>' + $json.objectName + ' ' + ($json.ok ? 'is now in ' + $json.toEnv : 'could not be promoted to ' + $json.toEnv) + '</h3><ul><li>From: ' + $json.fromEnv + '</li><li>To: ' + $json.toEnv + '</li><li>Trigger: ' + $('Promotion Request').first().json.triggerType + '</li><li>Approved by: ' + ($('Promotion Request').first().json.approverEmail || 'automated') + '</li><li>Recorded at: ' + new Date().toISOString() + '</li></ul>' + ($json.ok ? '<p>Snowflake objects: <code>' + $json.objects + '</code></p>' : '<p>Errors: ' + $json.errors + '</p>') }}",
+            "eventType": "={{ $json.ok ? 'ENV_PROMOTED' : 'ENV_PROMOTION_FAILED' }}",
+            "subject": "={{ ($json.ok ? 'Promoted: ' : 'Promotion failed: ') + $json.objectName + ' ' + $json.fromEnv + ' → ' + $json.toEnv }}",
+            "teamId": "={{ $('Plan Promotion').first().json.teamId }}",
+            "to": "={{ $('Promotion Request').first().json.approverEmail }}"
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Promotion Request": {
+      "main": [
+        [
+          {
+            "node": "Load Promotion Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Promotion Context": {
+      "main": [
+        [
+          {
+            "node": "Plan Promotion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Promotion": {
+      "main": [
+        [
+          {
+            "node": "Run Promotion SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Promotion SQL": {
+      "main": [
+        [
+          {
+            "node": "Record Promotion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Promotion": {
+      "main": [
+        [
+          {
+            "node": "Save Promotion Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Promotion Record": {
+      "main": [
+        [
+          {
+            "node": "Promotion Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Promotion Result": {
+      "main": [
+        [
+          {
+            "node": "Notify Promotion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

@@ -1,0 +1,196 @@
+{
+  "id": "7OmumMNCTE8yiiB4",
+  "name": "Minerva – Notifier (trial-mode aware)",
+  "description": "All platform emails go through here; trial mode redirects everything to jdsmithwes@protonmail.com.",
+  "active": true,
+  "activeVersionId": "392b5982-a1bf-49e4-86d9-55a4560ff2e3",
+  "isArchived": false,
+  "versionCounter": 2,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "0afa98e0-f2de-48b8-81f5-8695385c06c2",
+      "name": "Notify Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "eventType",
+              "type": "string"
+            },
+            {
+              "name": "teamId",
+              "type": "string"
+            },
+            {
+              "name": "to",
+              "type": "string"
+            },
+            {
+              "name": "audience",
+              "type": "string"
+            },
+            {
+              "name": "subject",
+              "type": "string"
+            },
+            {
+              "name": "body",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8de6e847-636d-417f-90f3-5d7434495937",
+      "name": "Resolve Recipients",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT MAX(IFF(CONFIG_KEY = 'TRIAL_MODE', CONFIG_VALUE, NULL)) FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG) AS TRIAL_MODE, (SELECT MAX(IFF(CONFIG_KEY = 'TRIAL_EMAIL', CONFIG_VALUE, NULL)) FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG) AS TRIAL_EMAIL, (SELECT TEAM_NAME FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE TEAM_ID = '{{ $json.teamId || 'NONE' }}') AS TEAM_NAME, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = '{{ $json.teamId || 'NONE' }}') AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('gate', a.GATE_TYPE, 'email', a.APPROVER_EMAIL))) FROM MINERVA_AGENTIC.TEAM_SETUP.APPROVER_ASSIGNMENT a WHERE a.TEAM_ID = '{{ $json.teamId || 'NONE' }}') AS ASSIGN_JSON"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "efd18a29-b3c2-4eb1-a0cf-f3b4a5792849",
+      "name": "Apply Trial Mode",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const r = $('Notify Request').first().json;\nconst c = $input.first().json || {};\nconst parse = v => { if (!v) return []; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return []; } };\nconst members = parse(c.MEMBERS_JSON);\nconst assigns = parse(c.ASSIGN_JSON);\nconst defaults = { REGISTRATION: ['DATA_LEADER'], INGESTION: ['DATA_ENGINEER', 'ARCHITECT'], DESIGN: ['DATA_OWNER'], PROD_SCHEDULE: ['DATA_OWNER'] };\nconst intended = new Set(String(r.to || '').split(/[,;\\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean));\nconst aud = String(r.audience || '').toUpperCase();\nconst addRole = roles => members.filter(m => m && roles.includes(m.role)).forEach(m => intended.add(String(m.email).toLowerCase()));\nif (aud === 'TEAM_LEADS' || (!intended.size && !aud)) addRole(['DATA_LEADER', 'DATA_OWNER']);\nif (aud === 'TEAM_ALL') addRole(['DATA_LEADER', 'DATA_OWNER', 'ARCHITECT', 'DATA_ENGINEER', 'DATA_CONSUMER', 'DATA_ANALYST']);\nif (aud.indexOf('APPROVER:') === 0) {\n  const gate = aud.split(':')[1];\n  const a = assigns.filter(x => x && x.gate === gate).map(x => String(x.email).toLowerCase());\n  if (a.length) a.forEach(e => intended.add(e)); else addRole(defaults[gate] || []);\n}\n// Fail closed: anything other than an explicit 'false' is trial mode.\nconst trial = String(c.TRIAL_MODE || 'true').toLowerCase() !== 'false';\nconst trialEmail = String(c.TRIAL_EMAIL || 'jdsmithwes@protonmail.com').trim();\nconst intendedList = Array.from(intended);\nconst sendTo = trial ? trialEmail : intendedList.join(', ');\nconst esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst banner = trial ? '<div style=\"background:#fff4e5;border:1px solid #f0a020;padding:10px;margin-bottom:14px;font-family:Arial\"><strong>TRIAL MODE</strong>: this message was redirected to ' + esc(trialEmail) + '.<br>Intended recipient(s): <strong>' + esc(intendedList.join(', ') || '(none resolved)') + '</strong><br>Event: ' + esc(r.eventType) + (c.TEAM_NAME ? ' &middot; Team: ' + esc(c.TEAM_NAME) : '') + ' &middot; Sent: ' + new Date().toISOString() + '</div>' : '';\nconst html = banner + '<div style=\"font-family:Arial\">' + String(r.body || '') + '<p style=\"color:#888;font-size:12px\">Minerva Agentic Platform &middot; automated message</p></div>';\nreturn [{ json: { trial, sendTo, intended: intendedList.join(', '), subject: (trial ? '[TRIAL] ' : '') + String(r.subject || 'Minerva notification'), html, eventType: r.eventType || '', teamId: r.teamId || '' } }];"
+      }
+    },
+    {
+      "id": "1632b678-f429-41d5-a0c7-4cd73d05f16b",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.sendTo }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "Minerva Agentic Platform"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "webhookId": "5558ceb2-329d-462f-a4c0-18a822dfb072",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ncYGgWHIEF9zRCNt",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "70a05d34-0649-4a31-a613-cbfc752c7392",
+      "name": "Log Notification",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO MINERVA_AGENTIC.TEAM_SETUP.NOTIFICATION_LOG (EVENT_TYPE, TEAM_ID, TRIAL_MODE, INTENDED_RECIPIENTS, SENT_TO, SUBJECT, STATUS, ERROR) SELECT '{{ $('Apply Trial Mode').first().json.eventType.replace(/'/g, \"''\") }}', '{{ $('Apply Trial Mode').first().json.teamId }}', {{ $('Apply Trial Mode').first().json.trial }}, '{{ $('Apply Trial Mode').first().json.intended.replace(/'/g, \"''\") }}', '{{ $('Apply Trial Mode').first().json.sendTo.replace(/'/g, \"''\") }}', '{{ $('Apply Trial Mode').first().json.subject.replace(/'/g, \"''\") }}', '{{ $json.error ? 'FAILED' : 'SENT' }}', '{{ String($json.error ? ($json.error.message || $json.error) : '').slice(0, 500).replace(/'/g, \"''\") }}'"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Notify Request": {
+      "main": [
+        [
+          {
+            "node": "Resolve Recipients",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Recipients": {
+      "main": [
+        [
+          {
+            "node": "Apply Trial Mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Trial Mode": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Log Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}

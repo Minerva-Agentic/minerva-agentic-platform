@@ -1,0 +1,562 @@
+{
+  "id": "33KHOAd4LabyRGV4",
+  "name": "Minerva Tool – Save Team",
+  "description": "Orchestrator tool. Create/update a team or add members; then GitHub PR, Snowflake access and Okta. Emails as comma-separated lists.",
+  "active": true,
+  "activeVersionId": "b73a8c13-b9bc-46b8-a3cb-80708d2af109",
+  "isArchived": false,
+  "versionCounter": 3,
+  "sourceWorkflowId": null,
+  "triggerCount": 0,
+  "nodes": [
+    {
+      "id": "4449a708-81e1-4c08-993d-05da6437f574",
+      "name": "Save Team Request",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "area",
+              "type": "string"
+            },
+            {
+              "name": "subgroup",
+              "type": "string"
+            },
+            {
+              "name": "purpose",
+              "type": "string"
+            },
+            {
+              "name": "memberMode",
+              "type": "string"
+            },
+            {
+              "name": "dataLeader",
+              "type": "string"
+            },
+            {
+              "name": "dataOwner",
+              "type": "string"
+            },
+            {
+              "name": "architect",
+              "type": "string"
+            },
+            {
+              "name": "dataEngineers",
+              "type": "string"
+            },
+            {
+              "name": "dataConsumers",
+              "type": "string"
+            },
+            {
+              "name": "dataAnalysts",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9386e8f5-6449-449c-aca5-fe117b3305f3",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = $input.first().json;\nconst codes = { 'food': 'FOOD', 'specialized': 'SPEC', 'ag&trade': 'AGT', 'ag & trade': 'AGT', 'ag and trade': 'AGT', 'corporate functions': 'CORP', 'corp': 'CORP', 'spec': 'SPEC', 'agt': 'AGT' };\nconst areaRaw = String(s.area || '').trim();\nconst areaCode = codes[areaRaw.toLowerCase()] || '';\nconst subgroup = String(s.subgroup || '').trim();\nconst subgroupNorm = subgroup.toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');\nconst teamName = areaCode && subgroupNorm ? areaCode + '_' + subgroupNorm : '';\nreturn [{ json: Object.assign({}, s, { areaCode, subgroup, subgroupNorm, teamName, memberMode: String(s.memberMode || 'replace').toLowerCase() === 'append' ? 'append' : 'replace' }) }];"
+      }
+    },
+    {
+      "id": "e879bbb6-0a98-4b5f-b0c3-72af864cbb64",
+      "name": "Load Team Context",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT (SELECT TO_JSON(OBJECT_CONSTRUCT('id', TEAM_ID, 'purpose', PURPOSE)) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM WHERE TEAM_NAME = '{{ $json.teamName || 'NONE' }}') AS TEAM_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = m.TEAM_ID WHERE t.TEAM_NAME = '{{ $json.teamName || 'NONE' }}' AND m.IS_ACTIVE) AS MEMBERS_JSON, (SELECT CONFIG_VALUE FROM MINERVA_AGENTIC.TEAM_SETUP.MINERVA_CONFIG WHERE CONFIG_KEY = 'TEST_EMAIL_ALLOWLIST') AS TEST_EMAILS"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "74866243-a749-4aa7-817f-0f165947699e",
+      "name": "Plan Team Change",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const s = $('Normalize Input').first().json;\nconst c = $input.first().json;\nconst parse = v => { if (!v) return null; try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return null; } };\nconst existing = parse(c.TEAM_JSON);\nconst current = parse(c.MEMBERS_JSON) || [];\nconst testEmails = String(c.TEST_EMAILS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);\nconst re = /^[a-z]+(-[a-z]+)*_[a-z]+(-[a-z]+)*@cargill[.]com$/;\nconst ok = e => re.test(e) || testEmails.includes(e);\nconst list = v => Array.from(new Set(String(v || '').split(/[,;\\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean)));\nconst esc = v => String(v == null ? '' : v).replace(/\\\\/g, '\\\\\\\\').replace(/'/g, \"''\");\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });\nconst errors = [];\nif (!s.areaCode) errors.push('Unknown area \"' + s.area + '\". Use Food, Specialized, Ag&Trade or Corporate Functions.');\nif (!s.subgroupNorm) errors.push('Subgroup must contain letters or numbers.');\nconst isNew = !existing;\nconst mode = isNew ? 'NEW' : (s.memberMode === 'append' ? 'APPEND' : 'UPDATE');\nconst purpose = String(s.purpose || '').trim() || (existing && existing.purpose) || '';\nif (isNew && !purpose) errors.push('Purpose is required for a new team.');\nconst members = [];\nconst singles = [['DATA_LEADER', 'dataLeader', 'Data Leader'], ['DATA_OWNER', 'dataOwner', 'Data Owner'], ['ARCHITECT', 'architect', 'Architect']];\nconst replacedSingles = [];\nfor (const [role, k, l] of singles) {\n  const v = String(s[k] || '').trim().toLowerCase();\n  if (!v) { if (mode !== 'APPEND') errors.push(l + ' is required.'); continue; }\n  if (!ok(v)) { errors.push(l + ': ' + v + ' is not firstname_lastname@cargill.com.'); continue; }\n  members.push({ role, email: v }); replacedSingles.push(role);\n}\nconst lists = [['DATA_ENGINEER', 'dataEngineers', 'Data Engineers'], ['DATA_CONSUMER', 'dataConsumers', 'Data Consumers'], ['DATA_ANALYST', 'dataAnalysts', 'Data Analysts']];\nfor (const [role, k, l] of lists) {\n  const arr = list(s[k]);\n  const have = mode === 'APPEND' ? current.filter(m => m.role === role && !arr.includes(m.email)).length : 0;\n  if (arr.length + have > 15) errors.push(l + ': ' + (arr.length + have) + ' people (maximum 15).');\n  for (const e of arr) { if (ok(e)) members.push({ role, email: e }); else errors.push(l + ': ' + e + ' is not firstname_lastname@cargill.com.'); }\n}\nif (mode === 'APPEND' && !members.length) errors.push('No members to add.');\nif (errors.length) return [{ json: { valid: false, errors, teamName: s.teamName } }];\nconst teamId = existing ? existing.id : uuid();\nconst requestId = uuid();\nconst T = 'MINERVA_AGENTIC.TEAM_SETUP.';\nconst sql = [];\nsql.push('MERGE INTO ' + T + \"TEAM t USING (SELECT '\" + esc(teamId) + \"' AS TEAM_ID, '\" + esc(s.teamName) + \"' AS TEAM_NAME, '\" + esc(s.areaCode) + \"' AS AREA_CODE, '\" + esc(s.subgroup) + \"' AS SUBGROUP, '\" + esc(purpose) + \"' AS PURPOSE) s ON t.TEAM_ID = s.TEAM_ID WHEN MATCHED THEN UPDATE SET t.PURPOSE = s.PURPOSE, t.IS_ACTIVE = TRUE, t.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (TEAM_ID, TEAM_NAME, AREA_CODE, SUBGROUP, PURPOSE, SOURCE) VALUES (s.TEAM_ID, s.TEAM_NAME, s.AREA_CODE, s.SUBGROUP, s.PURPOSE, 'AGENT')\");\nif (mode === 'UPDATE') sql.push('DELETE FROM ' + T + \"TEAM_MEMBER WHERE TEAM_ID = '\" + esc(teamId) + \"'\");\nif (mode === 'APPEND' && replacedSingles.length) sql.push('DELETE FROM ' + T + \"TEAM_MEMBER WHERE TEAM_ID = '\" + esc(teamId) + \"' AND ROLE IN (\" + replacedSingles.map(r => \"'\" + r + \"'\").join(', ') + ')');\nsql.push('MERGE INTO ' + T + 'TEAM_MEMBER t USING (SELECT column1 AS TEAM_ID, column2 AS EMAIL, column3 AS ROLE FROM VALUES ' + members.map(m => \"('\" + esc(teamId) + \"', '\" + esc(m.email) + \"', '\" + m.role + \"')\").join(', ') + ') s ON t.TEAM_ID = s.TEAM_ID AND t.EMAIL = s.EMAIL AND t.ROLE = s.ROLE WHEN MATCHED THEN UPDATE SET t.IS_ACTIVE = TRUE, t.UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (TEAM_ID, EMAIL, ROLE) VALUES (s.TEAM_ID, s.EMAIL, s.ROLE)');\nconst payload = { mode, teamName: s.teamName, areaCode: s.areaCode, subgroup: s.subgroup, purpose, members, via: 'orchestrator' };\nsql.push('INSERT INTO ' + T + \"TEAM_REQUEST (REQUEST_ID, TEAM_ID, REQUEST_TYPE, STATUS, PAYLOAD, SOURCE) SELECT '\" + requestId + \"', '\" + esc(teamId) + \"', '\" + mode + \"', 'COMPLETED', PARSE_JSON('\" + esc(JSON.stringify(payload)) + \"'), 'AGENT'\");\nsql.push('INSERT INTO ' + T + \"AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '\" + esc(teamId) + \"', '\" + requestId + \"', '\" + (mode === 'NEW' ? 'TEAM_CREATED' : (mode === 'APPEND' ? 'MEMBERS_ADDED' : 'TEAM_UPDATED')) + \"', 'orchestrator-agent', PARSE_JSON('\" + esc(JSON.stringify({ memberCount: members.length, approvedInChat: true })) + \"'), 'AGENT'\");\nreturn [{ json: { valid: true, mode, teamId, requestId, teamName: s.teamName, memberCount: members.length, statements: sql } }];"
+      }
+    },
+    {
+      "id": "b9814c93-c611-4f7a-8d2b-b83064846db1",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "37cd8b43-eb2d-4fc5-8c77-81dd006dff15",
+      "name": "One Statement Per Item",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.first().json.statements.map(sql => ({ json: { sql } }));"
+      }
+    },
+    {
+      "id": "ba6142ab-2b5e-47c4-b41d-2311aa09a480",
+      "name": "Apply Team Change",
+      "type": "n8n-nodes-base.snowflake",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}"
+      },
+      "credentials": {
+        "snowflake": {
+          "id": "JCY35q9NMV7bbuFF",
+          "name": "Snowflake account"
+        }
+      }
+    },
+    {
+      "id": "73b86998-5691-4a13-ab52-4ceaa54fa393",
+      "name": "Publish to GitHub",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1568,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "TmHY0z2rNeodo0mw",
+          "cachedResultName": "Minerva – Git Publisher (area repos)"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "teamId": "={{ $('Plan Team Change').first().json.teamId }}",
+            "requestId": "={{ $('Plan Team Change').first().json.requestId }}",
+            "productId": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "requestId",
+              "id": "requestId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "productId",
+              "id": "productId",
+              "required": false,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "89bc7ed4-8963-4770-a07f-9a4cd78d1e2a",
+      "name": "Provision Access",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1792,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "odk0z4RfOiP4JpE2",
+          "cachedResultName": "Minerva – Access Provisioner"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "teamId": "={{ $('Plan Team Change').first().json.teamId }}",
+            "teamName": "",
+            "requestId": "={{ $('Plan Team Change').first().json.requestId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "teamId",
+              "displayName": "teamId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "teamName",
+              "displayName": "teamName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "requestId",
+              "displayName": "requestId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "999bf14a-521c-488e-97ad-fc4a649279d8",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $('Plan Team Change').first().json;\nreturn [{ json: { status: 'done', mode: p.mode, teamName: p.teamName, teamId: p.teamId, requestId: p.requestId, memberCount: p.memberCount, next: 'A GitHub PR was opened (it merges itself after validation); Snowflake roles/database/warehouse and Okta access were provisioned.' } }];"
+      }
+    },
+    {
+      "id": "4ea55604-783d-477f-b1fe-cccd025a909b",
+      "name": "Errors",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const p = $input.first().json;\nreturn [{ json: { status: 'rejected', teamName: p.teamName, errors: p.errors } }];"
+      }
+    },
+    {
+      "id": "585b33b7-85c9-4ac6-b615-50dd5a073533",
+      "name": "Notify Team Change",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2400,
+        0
+      ],
+      "parameters": {
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": false
+        },
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Minerva – Notifier (trial-mode aware)",
+          "mode": "id",
+          "value": "7OmumMNCTE8yiiB4"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "eventType",
+              "id": "eventType",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "teamId",
+              "id": "teamId",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "to",
+              "id": "to",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "audience",
+              "id": "audience",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "subject",
+              "id": "subject",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "body",
+              "id": "body",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "audience": "APPROVER:REGISTRATION",
+            "body": "={{ '<h3>' + $('Plan Team Change').first().json.teamName + '</h3><ul><li>Change: ' + $('Plan Team Change').first().json.mode + '</li><li>Members in this change: ' + $('Plan Team Change').first().json.memberCount + '</li><li>Request ID: ' + $('Plan Team Change').first().json.requestId + '</li></ul><p>If the team is still in SANDBOX, confirm its registration in the <a href=\"https://jdsmithsandboxhdsi.app.n8n.cloud/form/minerva-approvals\">Minerva Environment Approvals</a> form to promote it to DEV immediately.</p>' }}",
+            "eventType": "={{ 'TEAM_' + $('Plan Team Change').first().json.mode }}",
+            "subject": "={{ 'Team ' + $('Plan Team Change').first().json.teamName + ' ' + ({ NEW: 'created', APPEND: 'members added', UPDATE: 'updated' }[$('Plan Team Change').first().json.mode] || 'changed') + ' in Sandbox' }}",
+            "teamId": "={{ $('Plan Team Change').first().json.teamId }}",
+            "to": ""
+          }
+        }
+      },
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Save Team Request": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "Load Team Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Team Context": {
+      "main": [
+        [
+          {
+            "node": "Plan Team Change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Team Change": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "One Statement Per Item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Statement Per Item": {
+      "main": [
+        [
+          {
+            "node": "Apply Team Change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Team Change": {
+      "main": [
+        [
+          {
+            "node": "Publish to GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publish to GitHub": {
+      "main": [
+        [
+          {
+            "node": "Provision Access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provision Access": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Notify Team Change",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "tags": [],
+  "parentFolder": null
+}
