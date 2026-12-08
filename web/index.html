@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- Minerva intake site. Static page; app.js builds the step-by-step wizard and talks to /api/* (n8n via CloudFront). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light">
+<title>Minerva intake</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true">M</span>Minerva<span class="sub">Intake</span></a>
+    <span class="tag">Data teams and data products · sandbox requests</span>
+  </div>
+</header>
+
+<main class="wrap page" id="main">
+
+  <!-- Home: choose a request type -->
+  <section id="home">
+    <div class="page-head">
+      <h1>Request a data team or a data product</h1>
+      <p class="lead">Answer a few short questions, one step at a time. A Minerva reviewer checks the request; once approved, the platform creates it in the sandbox and emails you.</p>
+    </div>
+    <div class="cards">
+      <button class="card" type="button" data-kind="PRODUCT" disabled>
+        <span class="icon" aria-hidden="true">▦</span>
+        <h2>Register a data product</h2>
+        <p>For an existing team. You get an empty sandbox database named by the Minerva convention.</p>
+        <span class="go" aria-hidden="true">→</span>
+      </button>
+      <button class="card" type="button" data-kind="TEAM" disabled>
+        <span class="icon" aria-hidden="true">⚇</span>
+        <h2>Set up a data team</h2>
+        <p>Create a new team, or add people to an existing one.</p>
+        <span class="go" aria-hidden="true">→</span>
+      </button>
+    </div>
+    <p class="status-line loading" id="status" aria-live="polite">Connecting to the intake service…</p>
+    <div class="how" aria-label="How it works">
+      <div><b>1. Answer</b> Short steps with the Snowflake names previewed as you type. Your draft is kept in this browser.</div>
+      <div><b>2. Review</b> A named Minerva reviewer checks the request, helped by an automatic duplicate and classification check.</div>
+      <div><b>3. Created</b> On approval the platform provisions it in the sandbox and emails you. Nothing is created without approval.</div>
+    </div>
+  </section>
+
+  <!-- Wizard: one step at a time, summary rail on the right -->
+  <section id="wizard" class="wizard" hidden>
+    <ol class="stepper" id="stepper" aria-label="Steps"></ol>
+
+    <form id="form" class="panel" novalidate autocomplete="off">
+      <div class="panel-head">
+        <p class="stepcount" id="stepcount"></p>
+        <h2 id="steptitle"></h2>
+        <p id="stepintro"></p>
+      </div>
+      <div class="panel-body">
+        <div id="fields"></div>
+        <input type="text" name="website" id="website" class="hp" tabindex="-1" aria-hidden="true" autocomplete="off">
+        <div class="errors" id="errors" role="alert" hidden></div>
+      </div>
+      <div class="panel-foot nav">
+        <button type="button" id="back" class="secondary">Back</button>
+        <button type="submit" id="next">Continue</button>
+      </div>
+    </form>
+
+    <aside class="rail" aria-label="Summary">
+      <div class="panel">
+        <div class="panel-body" id="preview"><h3>What will be created</h3><p class="empty">Names appear here as you fill in the steps.</p></div>
+      </div>
+      <p class="hint">Your answers are saved as a draft in this browser until you send the request.</p>
+    </aside>
+  </section>
+
+  <!-- Result after sending -->
+  <section id="done" class="result" hidden></section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Minerva Agentic Platform</span>
+    <span>Requests are reviewed by a person before anything is created. Nothing here grants access by itself.</span>
+  </div>
+</footer>
+
+<script src="naming.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

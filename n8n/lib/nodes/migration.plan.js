@@ -1,5 +1,6 @@
 // Minerva – Naming Migration › Migration SQL
 // 031: source catalog (REF_SOURCE_SYSTEM, from SOURCE_CATALOG), D-6 persona map.
+// 034: WEB_SUBMISSION + WEB_REVIEWERS / WEB_BASE_URL config (DEC-30).
 // 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
 // 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
 //   CORP_EHS_WH -> CORP_EHS_SND_WH, CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER,
@@ -49,8 +50,12 @@ add('033', 'ddl', 'CREATE OR REPLACE VIEW ' + T + 'V_OWNING_ENTITY AS SELECT ENT
   + "UNION ALL SELECT LOWER(t.TEAM_NAME), COALESCE(NULLIF(t.SUBGROUP, ''), t.TEAM_NAME), 'SUBGROUP', LOWER(t.AREA_CODE), ARRAY_CONSTRUCT(TRIM(LOWER(REGEXP_REPLACE(REPLACE(t.SUBGROUP, '&', ' and '), '[^A-Za-z0-9]+', '_')), '_')), 'TEAM' FROM " + T + 'TEAM t WHERE t.IS_ACTIVE AND NOT EXISTS (SELECT 1 FROM ' + T + 'REF_OWNING_ENTITY r WHERE r.ENTITY_CODE = LOWER(t.TEAM_NAME))');
 add('033', 'dml', 'UPDATE ' + T + "DATA_PRODUCT SET OWNING_ENTITY_LEVEL = 'ENTERPRISE' WHERE OWNING_ENTITY_LEVEL = 'FUNCTION' AND OWNING_ENTITY IN (" + Object.keys(AREA_NAMES).map(q).join(', ') + ')');
 
+// ---- 034 public intake site (DEC-30): web submissions wait for a human reviewer
+add('034', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "WEB_SUBMISSION (SUBMISSION_ID VARCHAR(36) NOT NULL PRIMARY KEY, KIND VARCHAR(10) NOT NULL, STATUS VARCHAR(20) NOT NULL, SUBMITTER_EMAIL VARCHAR(200), SUBMITTER_NAME VARCHAR(120), TEAM_NAME VARCHAR(100), TITLE VARCHAR(200), PAYLOAD VARIANT, NAMING VARIANT, AI_REVIEW VARIANT, REVIEW_TOKEN VARCHAR(100), REVIEWER_EMAIL VARCHAR(200), REVIEW_NOTE VARCHAR(2000), RESULT VARIANT, CLIENT_IP VARCHAR(64), USER_AGENT VARCHAR(300), CREATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(), REVIEWED_AT TIMESTAMP_NTZ, UPDATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP()) COMMENT = 'Requests from the public intake site (DEC-30). PENDING_REVIEW until a WEB_REVIEWERS member approves (runs Save Team / Register Data Product) or rejects.'");
+add('034', 'dml', 'MERGE INTO ' + T + "MINERVA_CONFIG t USING (SELECT * FROM VALUES ('WEB_REVIEWERS', 'jamaal_smith@cargill.com, jdsmithwes@protonmail.com'), ('WEB_BASE_URL', 'https://dephox829dd3d.cloudfront.net')) s(K, V) ON t.CONFIG_KEY = s.K WHEN MATCHED THEN UPDATE SET CONFIG_VALUE = s.V, UPDATED_AT = CURRENT_TIMESTAMP() WHEN NOT MATCHED THEN INSERT (CONFIG_KEY, CONFIG_VALUE) VALUES (s.K, s.V)");
+
 // 031/032 were applied 2026-12-07 (executions 128 and 130; change a0058b40-52e4-4efa-a797-2342e638ac6c).
 // 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
 // The generated .sql files keep every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032'];
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));
