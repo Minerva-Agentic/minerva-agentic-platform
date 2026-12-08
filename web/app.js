@@ -243,7 +243,8 @@
   }
   function start(k) {
     kind = k; step = 0; data = { dataLayers: ['curated'], memberMode: 'new', sources: [] };
-    try { const saved = JSON.parse(localStorage.getItem(draftKey()) || 'null'); if (saved && confirm('Continue the request you started earlier?')) data = saved; } catch (e) { /* ignore */ }
+    try { const saved = JSON.parse(localStorage.getItem(draftKey()) || 'null'); if (saved && typeof saved === 'object' && confirm('Continue the request you started earlier?')) data = Object.assign(data, saved); } catch (e) { /* ignore */ }
+    document.querySelectorAll('.card').forEach(x => x.removeAttribute('aria-busy'));
     $('#home').hidden = true; $('#done').hidden = true; $('#wizard').hidden = false;
     show();
   }
@@ -292,9 +293,39 @@
     if (ev.target.id === 'addsrc') { collect(); data.sources = (data.sources || []).concat([{ system: '', instance: '', cdp: false }]); $('#fields').innerHTML = renderSources(); }
     if (ev.target.dataset.remove != null) { collect(); data.sources.splice(Number(ev.target.dataset.remove), 1); $('#fields').innerHTML = renderSources(); updatePreview(); }
   });
-  document.querySelectorAll('.card').forEach(c => c.addEventListener('click', () => lists && start(c.dataset.kind)));
-
-  fetch(API + '/lists').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(l => {
-    lists = l; document.querySelectorAll('.card').forEach(c => { c.disabled = false; }); $('#status').className = 'status-line'; $('#status').textContent = 'Intake service online · ' + l.teams.length + ' team' + (l.teams.length === 1 ? '' : 's') + ' · ' + l.sources.length + ' source platforms in the list';
-  }).catch(() => { $('#status').className = 'status-line off'; $('#status').textContent = 'The intake service is not reachable right now. Please try again later.'; });
+  // Cards are always clickable. If the lists are still loading, the click is
+  // remembered and the wizard opens as soon as they arrive.
+  let pending = null, loading = null;
+  const setStatus = (cls, text) => { $('#status').className = 'status-line' + (cls ? ' ' + cls : ''); $('#status').textContent = text; };
+  function loadLists(attempt) {
+    setStatus('loading', attempt ? 'Still connecting to the intake service…' : 'Connecting to the intake service…');
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), 20000) : null;
+    loading = fetch(API + '/lists', { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(l => {
+        if (!l || !Array.isArray(l.teams) || !Array.isArray(l.sources)) throw new Error('bad lists');
+        lists = l;
+        setStatus('', 'Intake service online · ' + l.teams.length + ' team' + (l.teams.length === 1 ? '' : 's') + ' · ' + l.sources.length + ' source platforms in the list');
+        if (pending) { const k = pending; pending = null; start(k); }
+      })
+      .catch(() => {
+        if (attempt < 2) return loadLists(attempt + 1);
+        pending = null;
+        document.querySelectorAll('.card').forEach(c => c.removeAttribute('aria-busy'));
+        setStatus('off', 'The intake service is not reachable right now. Click a card to try again.');
+        loading = null;
+      })
+      .finally(() => { if (timer) clearTimeout(timer); });
+    return loading;
+  }
+  document.querySelectorAll('.card').forEach(c => c.addEventListener('click', () => {
+    if (lists) return start(c.dataset.kind);
+    pending = c.dataset.kind;
+    document.querySelectorAll('.card').forEach(x => x.removeAttribute('aria-busy'));
+    c.setAttribute('aria-busy', 'true');
+    setStatus('loading', 'Opening the form as soon as the intake service answers…');
+    if (!loading) loadLists(0);
+  }));
+  loadLists(0);
 })();
