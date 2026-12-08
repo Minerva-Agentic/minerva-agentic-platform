@@ -3,9 +3,9 @@
   "name": "Minerva Tool – Lookup Teams and Products",
   "description": "Orchestrator tool. Input teamName (optional, partial match). Returns teams with members and data products.",
   "active": true,
-  "activeVersionId": "ca8bfb78-d53b-4aa8-a9e3-cde680f8603d",
+  "activeVersionId": "3db32bda-f714-4f50-9a5c-8419865ff4af",
   "isArchived": false,
-  "versionCounter": 3,
+  "versionCounter": 4,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -42,7 +42,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP, t.PURPOSE, t.ENV_STAGE, t.STAGE_STATUS, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('productName', p.PRODUCT_NAME, 'displayName', p.DISPLAY_NAME, 'classification', p.CLASSIFICATION, 'status', p.STATUS, 'environment', p.ENV_STAGE, 'stageStatus', p.STAGE_STATUS, 'owner', p.PRODUCT_OWNER, 'description', LEFT(p.DESCRIPTION, 200)))) FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p WHERE p.IS_ACTIVE AND p.TEAM_ID = t.TEAM_ID) AS PRODUCTS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('code', e.ENTITY_CODE, 'name', e.DISPLAY_NAME, 'level', e.ENTITY_LEVEL, 'parent', e.PARENT_CODE, 'aliases', e.ALIASES))) FROM MINERVA_AGENTIC.TEAM_SETUP.V_OWNING_ENTITY e) AS OWNING_ENTITIES FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t WHERE t.IS_ACTIVE AND ('{{ String($json.teamName || '').replace(/'/g, '') }}' = '' OR t.TEAM_NAME ILIKE '%{{ String($json.teamName || '').replace(/'/g, '') }}%') ORDER BY t.TEAM_NAME"
+        "query": "WITH mem AS (\n  SELECT m.TEAM_ID, ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE)) AS MEMBERS\n  FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE GROUP BY m.TEAM_ID\n),\nprod AS (\n  SELECT p.TEAM_ID, ARRAY_AGG(OBJECT_CONSTRUCT('productName', p.PRODUCT_NAME, 'displayName', p.DISPLAY_NAME, 'classification', p.CLASSIFICATION, 'status', p.STATUS, 'environment', p.ENV_STAGE, 'stageStatus', p.STAGE_STATUS, 'owner', p.PRODUCT_OWNER, 'owningEntity', p.OWNING_ENTITY, 'description', LEFT(p.DESCRIPTION, 200))) AS PRODUCTS\n  FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p WHERE p.IS_ACTIVE GROUP BY p.TEAM_ID\n),\nent AS (\n  SELECT ARRAY_AGG(OBJECT_CONSTRUCT('code', e.ENTITY_CODE, 'name', e.DISPLAY_NAME, 'level', e.ENTITY_LEVEL, 'parent', e.PARENT_CODE, 'aliases', e.ALIASES)) AS ENTITIES\n  FROM MINERVA_AGENTIC.TEAM_SETUP.V_OWNING_ENTITY e\n)\n-- Pre-aggregated joins, not correlated subqueries: a team with no products or members gets [] (a correlated\n-- ARRAY_AGG subquery fails with \"NULL result in a non-nullable column\" once such a team exists).\nSELECT t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP, t.PURPOSE, t.ENV_STAGE, t.STAGE_STATUS,\n  TO_JSON(COALESCE(mem.MEMBERS, ARRAY_CONSTRUCT())) AS MEMBERS_JSON,\n  TO_JSON(COALESCE(prod.PRODUCTS, ARRAY_CONSTRUCT())) AS PRODUCTS_JSON,\n  TO_JSON(COALESCE(ent.ENTITIES, ARRAY_CONSTRUCT())) AS OWNING_ENTITIES\nFROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t\nLEFT JOIN mem ON mem.TEAM_ID = t.TEAM_ID\nLEFT JOIN prod ON prod.TEAM_ID = t.TEAM_ID\nCROSS JOIN ent\nWHERE t.IS_ACTIVE AND ('{{ String($json.teamName || '').replace(/'/g, '') }}' = '' OR t.TEAM_NAME ILIKE '%{{ String($json.teamName || '').replace(/'/g, '') }}%')\nORDER BY t.TEAM_NAME"
       },
       "credentials": {
         "snowflake": {
