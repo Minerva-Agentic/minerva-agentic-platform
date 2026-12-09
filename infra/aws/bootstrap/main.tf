@@ -1,10 +1,18 @@
-# One-time bootstrap: the S3 bucket that holds every other stack's Terraform state.
-# Runs with local state (this folder's terraform.tfstate is git-ignored). Apply once, by hand.
+# The S3 bucket that holds every Terraform state, including its own (bootstrap.tfstate).
+# First built with local state, then migrated into the bucket (terraform init -migrate-state).
+# To rebuild from nothing: comment out the backend block, apply, restore it, migrate.
 
 terraform {
   required_version = ">= 1.10" # S3 native state locking (use_lockfile)
   required_providers {
     aws = { source = "hashicorp/aws", version = "~> 6.0" }
+  }
+  backend "s3" {
+    bucket       = "minerva-tfstate-573509103721"
+    key          = "bootstrap.tfstate"
+    region       = "us-east-2"
+    use_lockfile = true
+    encrypt      = true
   }
 }
 
