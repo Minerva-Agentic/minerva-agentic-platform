@@ -17,8 +17,8 @@ People request teams and data products in one place, the public intake site (`we
 | Platform | Preview workflow | Built from | Team / product workflows |
 |---|---|---|---|
 | Snowflake | (in the browser) | main | Save Team / Register Data Product |
-| AWS | `Rs9JHxI1WHzCHOHX` Minerva – AWS Name Preview | `platform/aws` | not built yet (phase 5) |
-| Databricks | `3lgxNtJtvVLiPSYH` Minerva – Databricks Name Preview | `platform/databricks` | not built yet (phase 5) |
+| AWS | `Rs9JHxI1WHzCHOHX` Minerva – AWS Name Preview | `platform/aws` | `I9cr3HVeG1UFHFdB` Minerva – AWS Provisioner (both) |
+| Databricks | `3lgxNtJtvVLiPSYH` Minerva – Databricks Name Preview | `platform/databricks` | `0rcPGM1iGZxrWWxV` Minerva – Databricks Provisioner (both) |
 
 ## Flow
 
@@ -43,6 +43,41 @@ Before returning, a team or product workflow must write Snowflake as main's work
 
 It must keep the hard guardrails: no human write access in PROD, no person in a Proc identity, promotion only through the Environment Promoter.
 
+Main provides `n8n/lib/platform_records.js` for this (DEC-38). A provisioner embeds it with `/*@platform_records*/`, after `/*@naming*/`:
+- `planTeam` and `planProduct` validate the request and return the same Snowflake statements Save Team and Register Data Product run. They also refuse a team on another warehouse.
+- `queueOperations` queues the platform work and writes one `PLATFORM_OPS_QUEUED` audit event.
+- `logGroupGrants` records each person's Okta persona group as a PENDING grant.
+- `contractResult` returns the output the Web API expects.
+
+Pass `dryRun = 'true'` to get the plan and statements without writing anything.
+
+## Platform operations (DEC-38, migration 038)
+
+`PLATFORM_OPERATION` holds what a platform still has to build, one row per operation: action, stage, target and a JSON spec rendered from the naming rules.
+
+Each platform runs an **Operation Runner** every 15 minutes. It takes a `QUEUED` operation only when:
+- the stage's `PLATFORM_ENVIRONMENT.STATUS` is `READY`;
+- the product, if any, is `AUTO_APPROVED` or `APPROVED`;
+- `MINERVA_CONFIG.<PLATFORM>_RUNNER_ENABLED` is `'true'`. Any other value counts as off.
+
+The runner then:
+1. marks the operation `RUNNING`;
+2. invokes the platform's executor;
+3. records `APPLIED` or `FAILED`, a `PLATFORM_OP_APPLIED` or `PLATFORM_OP_FAILED` audit event (the DEC-31 sync turns it into a change record), and an `ACCESS_GRANT_LOG` row for every grant.
+
+It refuses any grant to a person. Nothing retries on its own: put a `FAILED` row back to `QUEUED` through a logged change.
+
+| Platform | Runner | Executor |
+|---|---|---|
+| AWS | `HpWQVrYT96Sawiyd` Minerva – AWS Operation Runner | Lambda `minerva-provisioner` (shared services), through `minerva-provisioner-exec` in each workload account |
+| Databricks | `gA2thQJiLIZdjf75` Minerva – Databricks Operation Runner | Lambda `minerva-dbx-provisioner` (shared services); OAuth secret in Secrets Manager |
+
 ## Turning a platform on
 
-Set `IS_AVAILABLE = TRUE` together with `TEAM_WORKFLOW_ID` and `PRODUCT_WORKFLOW_ID`, through a logged change (a migration or a reviewed change record). Until then the site shows the platform as a preview.
+Before opening a platform:
+1. Its sandbox stage must be `READY`.
+2. Its executor must be deployed.
+3. Its runner must be published, with an n8n credential of type **AWS (IAM)** for the platform's invoker user.
+4. `<PLATFORM>_RUNNER_ENABLED` must be `'true'`.
+
+Then set `IS_AVAILABLE = TRUE` through a logged change (a migration or a reviewed change record). The team and product workflow IDs are already registered (migration 038). Until then the site shows the platform as a preview.
