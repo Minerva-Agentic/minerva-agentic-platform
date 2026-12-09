@@ -10,10 +10,23 @@ lib = (root / 'n8n/lib/naming.js').read_text()
 src = root / 'n8n/lib/nodes'
 out = root / 'n8n/lib/build'
 out.mkdir(exist_ok=True)
+# Platform renderers (branch-only): pasted after naming.js; their require() of naming.js becomes the globals.
+extra = {}
+for name, var in (('naming_aws.js', '_base'), ('naming_dbx.js', '_dbxBase')):
+    fp = root / 'n8n/lib' / name
+    if fp.exists():
+        t = fp.read_text()
+        t = t.replace("const " + var + " = (typeof module !== 'undefined' && module.exports) ? require('./naming.js') : { tok, MINERVA_ENVS };", 'const ' + var + ' = { tok, MINERVA_ENVS };')
+        assert 'require(' not in t, name
+        extra[name] = t
 for f in sorted(src.iterdir()):
     text = f.read_text()
     if '/*@naming*/' in text:
         text = text.replace('/*@naming*/', '// ---- begin n8n/lib/naming.js ----\n' + lib.strip() + '\n// ---- end n8n/lib/naming.js ----')
+    for name, t in extra.items():
+        marker = '/*@' + name.replace('.js', '') + '*/'
+        if marker in text:
+            text = text.replace(marker, '// ---- begin n8n/lib/' + name + ' ----\n' + t.strip() + '\n// ---- end n8n/lib/' + name + ' ----')
     (out / f.name).write_text(text)
     print('built', f.name, len(text))
 
