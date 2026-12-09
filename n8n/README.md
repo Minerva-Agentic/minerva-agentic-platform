@@ -42,6 +42,10 @@ The credentials are referenced by ID only; no secrets are stored here.
 | Anthropic account | hzfnlIbItmbuTRtv |
 | Gmail account | ncYGgWHIEF9zRCNt |
 
+## Platform contract (DEC-37)
+
+The Web API serves `/api/preview` and hands approved non-Snowflake requests to the workflows registered in `REF_TARGET_PLATFORM`. Inputs, outputs and duties of those workflows: `docs/platform-contract.md`.
+
 ## Shared code (`n8n/lib`)
 
 The naming logic lives once in `n8n/lib/naming.js` (tests: `node --test n8n/lib/naming.test.js`). Code-node sources are in `n8n/lib/nodes/`; `python3 scripts/build_n8n_code.py` pastes `naming.js` in place of the `/*@naming*/` marker and writes `n8n/lib/build/`. Paste the built files into the matching nodes of Register Data Product and Product Provisioner. Never edit the naming code inside n8n directly.

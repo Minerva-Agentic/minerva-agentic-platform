@@ -9,9 +9,9 @@ const esc = s => String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g,
 const h = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const T = 'MINERVA_AGENTIC.TEAM_SETUP.';
 const js = o => "PARSE_JSON('" + esc(JSON.stringify(o == null ? null : o)) + "')";
-const sql = 'INSERT INTO ' + T + 'WEB_SUBMISSION (SUBMISSION_ID, KIND, STATUS, SUBMITTER_EMAIL, SUBMITTER_NAME, TEAM_NAME, TITLE, PAYLOAD, NAMING, AI_REVIEW, REVIEW_TOKEN, CLIENT_IP, USER_AGENT) SELECT '
+const sql = 'INSERT INTO ' + T + 'WEB_SUBMISSION (SUBMISSION_ID, KIND, STATUS, SUBMITTER_EMAIL, SUBMITTER_NAME, TEAM_NAME, TITLE, PAYLOAD, NAMING, AI_REVIEW, REVIEW_TOKEN, CLIENT_IP, USER_AGENT, TARGET_PLATFORM) SELECT '
   + [v.submissionId, v.kind, 'PENDING_REVIEW', v.submitter, v.submitterName, v.teamName, v.title].map(x => "'" + esc(x) + "'").join(', ')
-  + ', ' + js(v.payload) + ', ' + js(v.naming) + ', ' + js(ai) + ", '" + esc(v.token) + "', '" + esc(v.clientIp) + "', '" + esc(v.userAgent) + "'";
+  + ', ' + js(v.payload) + ', ' + js(v.naming) + ', ' + js(ai) + ", '" + esc(v.token) + "', '" + esc(v.clientIp) + "', '" + esc(v.userAgent) + "', '" + esc(v.targetPlatform || 'SNOWFLAKE') + "'";
 
 const p = v.payload || {}, n = v.naming || {};
 const rows = v.kind === 'TEAM'
