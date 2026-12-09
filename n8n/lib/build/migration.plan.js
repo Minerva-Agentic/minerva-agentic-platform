@@ -3,6 +3,7 @@
 // 034: WEB_SUBMISSION + WEB_REVIEWERS / WEB_BASE_URL config (DEC-30).
 // 035: complete change log (DEC-31): SP_SYNC_CHANGE_LOG + task turn every activity into a CHANGE_REQUEST.
 // 036: primary warehouse per team (DEC-32): TEAM.TARGET_PLATFORM, REF_TARGET_PLATFORM, PLATFORM_ENVIRONMENT.
+// 038: platform operations queue (DEC-38): PLATFORM_OPERATION, ACCESS_GRANT_LOG.PLATFORM, provisioner workflow IDs.
 // 037: global intake site platform contract (DEC-37): workflow IDs per platform, WEB_SUBMISSION.TARGET_PLATFORM.
 // 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
 // 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
@@ -679,7 +680,25 @@ add('037', 'dml', 'MERGE INTO ' + T + 'REF_TARGET_PLATFORM r USING (SELECT colum
 add('037', 'ddl', 'ALTER TABLE ' + T + "WEB_SUBMISSION ADD COLUMN IF NOT EXISTS TARGET_PLATFORM VARCHAR(20) DEFAULT 'SNOWFLAKE'");
 add('037', 'dml', 'UPDATE ' + T + "WEB_SUBMISSION SET TARGET_PLATFORM = 'SNOWFLAKE' WHERE TARGET_PLATFORM IS NULL");
 
+// ---- 038 platform operations queue (DEC-38)
+// Non-Snowflake team and product workflows write their Snowflake records, then queue what the platform
+// must build. Each platform's runner sends a queued operation to its executor only when the stage is
+// READY, the product is approved, and <PLATFORM>_RUNNER_ENABLED is 'true'; the outcome is written back
+// here, to AUDIT_EVENT and to ACCESS_GRANT_LOG (now with PLATFORM). IS_AVAILABLE is not changed:
+// opening a platform for requests stays a separate, logged decision.
+add('038', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "PLATFORM_OPERATION (OP_ID VARCHAR(36) NOT NULL PRIMARY KEY, PLATFORM VARCHAR(20) NOT NULL, ENV_STAGE VARCHAR(10) NOT NULL, ACTION VARCHAR(40) NOT NULL, OP_SEQ NUMBER(4) DEFAULT 1, TARGET VARCHAR(300), SPEC VARIANT, TEAM_ID VARCHAR(36), PRODUCT_ID VARCHAR(36), SUBMISSION_ID VARCHAR(36), REQUEST_ID VARCHAR(36), STATUS VARCHAR(20) NOT NULL, ATTEMPTS NUMBER(4) DEFAULT 0, RESULT VARIANT, LAST_ERROR VARCHAR(2000), REQUESTED_BY VARCHAR(200), CREATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(), UPDATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(), APPLIED_AT TIMESTAMP_NTZ) COMMENT = 'Work a non-Snowflake platform must do (DEC-38). STATUS: QUEUED, RUNNING, APPLIED, FAILED, CANCELLED. Nothing retries on its own: set a FAILED row back to QUEUED through a logged change.'");
+add('038', 'ddl', 'ALTER TABLE ' + T + "ACCESS_GRANT_LOG ADD COLUMN IF NOT EXISTS PLATFORM VARCHAR(20) DEFAULT 'SNOWFLAKE'");
+add('038', 'dml', 'UPDATE ' + T + "ACCESS_GRANT_LOG SET PLATFORM = 'SNOWFLAKE' WHERE PLATFORM IS NULL");
+add('038', 'dml', 'MERGE INTO ' + T + 'REF_CHANGE_ACTIVITY r USING (SELECT column1 AS E, column2 AS A, column3 AS C, column4 AS K, column5 AS R, column6 AS W, column7 AS D FROM VALUES '
+  + "('PLATFORM_OPS_QUEUED', 'PLATFORM_CHANGE', 'PLATFORM', 'STANDARD', 'LOW', FALSE, 'Platform work queued for a team or product'), "
+  + "('PLATFORM_OP_APPLIED', 'PLATFORM_CHANGE', 'PLATFORM', 'STANDARD', 'LOW', FALSE, 'Platform work applied'), "
+  + "('PLATFORM_OP_FAILED', 'PLATFORM_CHANGE', 'PLATFORM', 'STANDARD', 'MEDIUM', FALSE, 'Platform work failed')"
+  + ') s ON r.EVENT_TYPE = s.E WHEN MATCHED THEN UPDATE SET r.ACTIVITY = s.A, r.CI_TYPE = s.C, r.CHANGE_TYPE = s.K, r.RISK = s.R, r.LOGGED_BY_WORKFLOW = s.W, r.DESCRIPTION = s.D WHEN NOT MATCHED THEN INSERT (EVENT_TYPE, ACTIVITY, CI_TYPE, CHANGE_TYPE, RISK, LOGGED_BY_WORKFLOW, DESCRIPTION) VALUES (s.E, s.A, s.C, s.K, s.R, s.W, s.D)');
+// Provisioners from the platform branches: one workflow handles both teams and products.
+for (const [p, id] of [['AWS', 'I9cr3HVeG1UFHFdB'], ['DATABRICKS', '0rcPGM1iGZxrWWxV']]) add('038', 'dml', 'UPDATE ' + T + 'REF_TARGET_PLATFORM SET TEAM_WORKFLOW_ID = ' + q(id) + ', PRODUCT_WORKFLOW_ID = ' + q(id) + ' WHERE PLATFORM = ' + q(p));
+add('038', 'dml', 'MERGE INTO ' + T + "MINERVA_CONFIG t USING (SELECT * FROM VALUES ('AWS_RUNNER_ENABLED', 'false'), ('DATABRICKS_RUNNER_ENABLED', 'false')) s(K, V) ON t.CONFIG_KEY = s.K WHEN NOT MATCHED THEN INSERT (CONFIG_KEY, CONFIG_VALUE) VALUES (s.K, s.V)");
+
 // 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
 // The generated .sql files keep every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034', '035', '036'];
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034', '035', '036', '037'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));
