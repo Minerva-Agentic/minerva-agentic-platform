@@ -10,10 +10,26 @@ lib = (root / 'n8n/lib/naming.js').read_text()
 src = root / 'n8n/lib/nodes'
 out = root / 'n8n/lib/build'
 out.mkdir(exist_ok=True)
+# Libraries pasted after naming.js where a node has /*@<name>*/; their require() of naming.js becomes
+# the globals. platform_records.js (DEC-38) is platform-agnostic; naming_aws.js and naming_dbx.js exist
+# only on their platform branches.
+import re
+extra = {}
+for name in ('platform_records.js', 'naming_aws.js', 'naming_dbx.js'):
+    fp = root / 'n8n/lib' / name
+    if fp.exists():
+        t = fp.read_text()
+        t = re.sub(r"\(typeof module !== 'undefined' && module\.exports\) \? require\('\./naming\.js'\) : (\{[^}]*\});", r"\1;", t)
+        assert 'require(' not in t, name
+        extra[name] = t
 for f in sorted(src.iterdir()):
     text = f.read_text()
     if '/*@naming*/' in text:
         text = text.replace('/*@naming*/', '// ---- begin n8n/lib/naming.js ----\n' + lib.strip() + '\n// ---- end n8n/lib/naming.js ----')
+    for name, t in extra.items():
+        marker = '/*@' + name.replace('.js', '') + '*/'
+        if marker in text:
+            text = text.replace(marker, '// ---- begin n8n/lib/' + name + ' ----\n' + t.strip() + '\n// ---- end n8n/lib/' + name + ' ----')
     (out / f.name).write_text(text)
     print('built', f.name, len(text))
 
