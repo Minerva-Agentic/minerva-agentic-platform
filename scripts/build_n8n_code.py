@@ -10,13 +10,16 @@ lib = (root / 'n8n/lib/naming.js').read_text()
 src = root / 'n8n/lib/nodes'
 out = root / 'n8n/lib/build'
 out.mkdir(exist_ok=True)
-# Platform renderers (branch-only): pasted after naming.js; their require() of naming.js becomes the globals.
+# Libraries pasted after naming.js where a node has /*@<name>*/; their require() of naming.js becomes
+# the globals. platform_records.js (DEC-38) is platform-agnostic; naming_aws.js and naming_dbx.js exist
+# only on their platform branches.
+import re
 extra = {}
-for name, var in (('naming_aws.js', '_base'), ('naming_dbx.js', '_dbxBase')):
+for name in ('platform_records.js', 'naming_aws.js', 'naming_dbx.js'):
     fp = root / 'n8n/lib' / name
     if fp.exists():
         t = fp.read_text()
-        t = t.replace("const " + var + " = (typeof module !== 'undefined' && module.exports) ? require('./naming.js') : { tok, MINERVA_ENVS };", 'const ' + var + ' = { tok, MINERVA_ENVS };')
+        t = re.sub(r"\(typeof module !== 'undefined' && module\.exports\) \? require\('\./naming\.js'\) : (\{[^}]*\});", r"\1;", t)
         assert 'require(' not in t, name
         extra[name] = t
 for f in sorted(src.iterdir()):
