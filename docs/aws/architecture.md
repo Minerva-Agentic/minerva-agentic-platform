@@ -136,9 +136,9 @@ Each is idempotent and returns exactly what changed, and n8n logs the result to 
 | # | Phase | Status |
 |---|---|---|
 | 1 | Branch, docs, DEC-32/33/34, OC-27 | Done |
-| 2 | `bootstrap/` → `org/` → `platform/` → `envs/snd` → `envs/dev` | Written; plans reviewed before each apply |
+| 2 | `bootstrap/` → `org/` → `platform/` → `envs/snd` → `envs/dev` | bootstrap and org applied 2026-12-09; platform partly applied (waiting for AWS to activate the new accounts); envs not yet |
 | 3 | Identity Center + Okta; SageMaker Unified Studio domain (shr) with compute accounts associated | Not started (console steps for Jamaal) |
-| 4 | Registry: `TARGET_PLATFORM` (main), `PLATFORM_ENVIRONMENT`, AWS renderer in `naming.js` | Not started |
+| 4 | Registry: `TARGET_PLATFORM`, `REF_TARGET_PLATFORM`, `PLATFORM_ENVIRONMENT` (main, migration 036) and the Snowflake-only guard; AWS renderer `n8n/lib/naming_aws.js` | Done 2026-12-09 |
 | 5 | Provisioner Lambda + n8n workflows; event bus and SNS → n8n → Snowflake | Not started |
 | 6 | Promotion (including first-promotion builds), retirement | Not started |
 | 7 | Intake site selector on its own CloudFront distribution | Not started |

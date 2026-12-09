@@ -2,6 +2,8 @@
 
 **Source:** Minerva Central "New Naming Convention (Multi Account)", the SharePoint page printed to PDF on 2026-12-07 (Jamaal's copy). The Snowflake translation is in `../naming-conventions.md`. On AWS the standard applies almost as written, because it was written for AWS.
 
+**Renderer:** `n8n/lib/naming_aws.js` turns the same registration as `naming.js` (`normalizeRegistration`) into every AWS name for all four stages, and checks the AWS limits. Tests: `node --test n8n/lib/naming_aws.test.js`. It works in Node and in the browser (after `naming.js`). Names are never typed by hand.
+
 **Caveat:** the printed PDF cuts off the right edge of every convention table, so each pattern stops partway through. Where the end is unknown, this doc gives our assumed ending and marks it *(assumed)*. Collapsed sections in the PDF, also unread: Resource Policy Template, Glue Crawler, Glue Connections, Data Federation, Resource Link, Athena Workgroup, Glue Usage Profile, SageMaker Unified Studio (role and project, project profile, domain units), Secrets Manager, Security Group. **Getting the full page text from SharePoint closes both gaps.**
 
 ## 1. Accounts (AWS_ACCT_ABBR)
