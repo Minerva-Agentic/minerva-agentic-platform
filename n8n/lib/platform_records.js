@@ -182,6 +182,51 @@ function logGroupGrants(platform, grants, ref) {
   });
 }
 
+// Runner: which queued operations may run now. Only when the stage is READY, the product (if any)
+// is approved, and MINERVA_CONFIG <PLATFORM>_RUNNER_ENABLED = 'true' (fails closed).
+function runnerLoadSql(platform, limit) {
+  const P = "'" + prEsc(platform) + "'";
+  return 'SELECT o.OP_ID, o.PLATFORM, o.ENV_STAGE, o.ACTION, o.TARGET, TO_JSON(o.SPEC) AS SPEC, o.TEAM_ID, o.PRODUCT_ID, o.REQUEST_ID, o.SUBMISSION_ID, o.REQUESTED_BY FROM ' + PR_T + 'PLATFORM_OPERATION o'
+    + ' JOIN ' + PR_T + "PLATFORM_ENVIRONMENT e ON e.PLATFORM = o.PLATFORM AND e.ENV_STAGE = o.ENV_STAGE AND e.STATUS = 'READY'"
+    + ' LEFT JOIN ' + PR_T + 'DATA_PRODUCT p ON p.PRODUCT_ID = o.PRODUCT_ID'
+    + ' WHERE o.PLATFORM = ' + P + " AND o.STATUS = 'QUEUED' AND (o.PRODUCT_ID IS NULL OR p.APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED'))"
+    + ' AND EXISTS (SELECT 1 FROM ' + PR_T + "MINERVA_CONFIG c WHERE c.CONFIG_KEY = '" + prEsc(platform) + "_RUNNER_ENABLED' AND LOWER(c.CONFIG_VALUE) = 'true')"
+    + ' ORDER BY o.CREATED_AT, o.OP_SEQ LIMIT ' + (Number(limit) || 10);
+}
+
+// Claim operations before calling the platform, so overlapping runs never apply one twice.
+function runnerClaimSql(opIds) {
+  return 'UPDATE ' + PR_T + "PLATFORM_OPERATION SET STATUS = 'RUNNING', ATTEMPTS = COALESCE(ATTEMPTS, 0) + 1, UPDATED_AT = CURRENT_TIMESTAMP() WHERE STATUS = 'QUEUED' AND OP_ID IN ("
+    + opIds.map(id => "'" + prEsc(id) + "'").join(', ') + ')';
+}
+
+// Runner: record what the platform executor returned for each operation.
+// res: { ok, changed: [..], grants: [{principal, resource, permissions, kind}], error } or an n8n error item.
+// Writes PLATFORM_OPERATION, an AUDIT_EVENT per operation (DEC-31 turns it into a change record)
+// and ACCESS_GRANT_LOG for every grant the platform made (Proc identities only; people are Okta groups).
+function recordOperationResults(platform, ops, results) {
+  const sql = [], summary = [];
+  ops.forEach((op, i) => {
+    let r = results[i] || {};
+    if (r.result !== undefined) r = r.result;
+    if (typeof r === 'string') r = prParse(r, { ok: false, error: r });
+    const err = r.error || r.errorMessage || (r.ok === true ? '' : 'The executor returned no result');
+    const ok = !err && r.ok === true;
+    const outcome = { ok, changed: r.changed || [], unchanged: r.unchanged || [], grants: r.grants || [], error: ok ? null : String(err && err.message || err).slice(0, 2000) };
+    sql.push('UPDATE ' + PR_T + "PLATFORM_OPERATION SET STATUS = '" + (ok ? 'APPLIED' : 'FAILED') + "', RESULT = " + prJson(outcome) + ', LAST_ERROR = ' + (ok ? 'NULL' : "'" + prEsc(outcome.error) + "'")
+      + ', APPLIED_AT = ' + (ok ? 'CURRENT_TIMESTAMP()' : 'NULL') + ", UPDATED_AT = CURRENT_TIMESTAMP() WHERE OP_ID = '" + prEsc(op.OP_ID) + "'");
+    sql.push('INSERT INTO ' + PR_T + "AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '" + prEsc(op.TEAM_ID) + "', '" + prEsc(op.REQUEST_ID) + "', '" + (ok ? 'PLATFORM_OP_APPLIED' : 'PLATFORM_OP_FAILED') + "', '" + prEsc(platform.toLowerCase() + '-runner') + "', "
+      + prJson({ platform, opId: op.OP_ID, stage: op.ENV_STAGE, action: op.ACTION, target: op.TARGET, productId: op.PRODUCT_ID || null, changed: outcome.changed, error: outcome.error }) + ", 'WORKFLOW'");
+    for (const g of outcome.grants) {
+      if (!/proc/i.test(String(g.principal || ''))) throw new Error('Executor reported a grant to a non-Proc principal: ' + g.principal);
+      sql.push('INSERT INTO ' + PR_T + "ACCESS_GRANT_LOG (MEMBER_EMAIL, SNOWFLAKE_ROLE, TEAM_ID, ENV, ACCESS_LEVEL, JUSTIFICATION, APPROVED_BY, APPROVAL_SOURCE, STATUS, PLATFORM) SELECT '"
+        + [g.principal, g.resource, op.TEAM_ID, op.ENV_STAGE, (g.permissions || []).join(',').slice(0, 50), 'Proc identity grant by the ' + platform + ' provisioner (' + op.ACTION + ')', op.REQUESTED_BY || 'web-intake', 'WEB_REVIEW', 'GRANTED', platform].map(prEsc).join("', '") + "'");
+    }
+    summary.push({ opId: op.OP_ID, action: op.ACTION, target: op.TARGET, ok, error: outcome.error });
+  });
+  return { sql, summary };
+}
+
 // What the workflow returns to the Web API (Record Decision) and the submitter email.
 function contractResult(kind, plan, extra) {
   if (!plan.valid) return { status: 'rejected', errors: plan.errors };
@@ -191,5 +236,5 @@ function contractResult(kind, plan, extra) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { PR_T, platformContextSql, readContractInput, planTeam, planProduct, queueOperations, logGroupGrants, contractResult, prParse, prEsc };
+  module.exports = { PR_T, platformContextSql, readContractInput, planTeam, planProduct, queueOperations, logGroupGrants, runnerLoadSql, runnerClaimSql, recordOperationResults, contractResult, prParse, prEsc };
 }
