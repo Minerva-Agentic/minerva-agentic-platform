@@ -3,9 +3,9 @@
   "name": "Minerva – Product Provisioner",
   "description": "Sub-workflow: creates the data product's Snowflake schema <TEAM>_DB.<PRODUCT> (managed access), grants team roles, records status and audit.",
   "active": true,
-  "activeVersionId": "32848bbd-bbc6-4cf6-b0c5-45d8a3c3ae79",
+  "activeVersionId": "900392dc-6dc8-4faa-8a29-f055f8adf1ab",
   "isArchived": false,
-  "versionCounter": 6,
+  "versionCounter": 7,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -49,7 +49,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH p AS (\n  SELECT p.PRODUCT_ID, p.PRODUCT_NAME, p.DISPLAY_NAME,\n         COALESCE(p.SHORT_NAME, SPLIT_PART(p.PRODUCT_NAME, '__', 2)) AS SHORT_NAME,\n         p.CLASSIFICATION, p.APPROVAL_STATUS, p.APPROVED_BY, p.STATUS,\n         p.OWNING_ENTITY, p.OWNING_ENTITY_LEVEL, p.DATA_LAYERS, p.SERVING_PURPOSE, p.SOURCE_IDS,\n         t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP,\n         '{{ String($json.requestId || '').replace(/[^A-Za-z0-9-]/g, '') }}' AS REQUEST_ID,\n         '{{ String($json.actor || 'product-provisioner').replace(/[^A-Za-z0-9@._ -]/g, '') }}' AS ACTOR\n  FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p\n  JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = p.TEAM_ID\n  WHERE p.PRODUCT_ID = '{{ String($json.productId || '').replace(/[^A-Za-z0-9-]/g, '') }}' AND p.IS_ACTIVE\n),\nsrc AS (\n  SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('system', s.SRC_SYS_NAME, 'instance', s.SRC_SYS_INSTANCE, 'cdp', s.IS_CDP))) AS SOURCES_JSON\n  FROM MINERVA_AGENTIC.TEAM_SETUP.SOURCE_REGISTRY s JOIN p ON ARRAY_CONTAINS(s.SOURCE_ID::VARIANT, p.SOURCE_IDS)\n),\noth AS (\n  SELECT TO_JSON(ARRAY_AGG(ARRAY_CONSTRUCT(COALESCE(q.OWNING_ENTITY, tq.TEAM_NAME), COALESCE(q.SHORT_NAME, SPLIT_PART(q.PRODUCT_NAME, '__', 2))))) AS OTHER_BASES\n  FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT q\n  JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM tq ON tq.TEAM_ID = q.TEAM_ID\n  JOIN p ON q.PRODUCT_ID <> p.PRODUCT_ID\n  WHERE q.IS_ACTIVE\n)\nSELECT p.*, src.SOURCES_JSON, oth.OTHER_BASES FROM p, src, oth"
+        "query": "WITH p AS (\n  SELECT p.PRODUCT_ID, p.PRODUCT_NAME, p.DISPLAY_NAME,\n         COALESCE(p.SHORT_NAME, SPLIT_PART(p.PRODUCT_NAME, '__', 2)) AS SHORT_NAME,\n         p.CLASSIFICATION, p.APPROVAL_STATUS, p.APPROVED_BY, p.STATUS,\n         p.OWNING_ENTITY, p.OWNING_ENTITY_LEVEL, p.DATA_LAYERS, p.SERVING_PURPOSE, p.SOURCE_IDS,\n         t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.SUBGROUP,\n         '{{ String($json.requestId || '').replace(/[^A-Za-z0-9-]/g, '') }}' AS REQUEST_ID,\n         '{{ String($json.actor || 'product-provisioner').replace(/[^A-Za-z0-9@._ -]/g, '') }}' AS ACTOR\n  FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p\n  JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = p.TEAM_ID\n  WHERE p.PRODUCT_ID = '{{ String($json.productId || '').replace(/[^A-Za-z0-9-]/g, '') }}' AND p.IS_ACTIVE\n    AND COALESCE(t.TARGET_PLATFORM, 'SNOWFLAKE') = 'SNOWFLAKE'  -- DEC-32: Snowflake teams only\n),\nsrc AS (\n  SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('system', s.SRC_SYS_NAME, 'instance', s.SRC_SYS_INSTANCE, 'cdp', s.IS_CDP))) AS SOURCES_JSON\n  FROM MINERVA_AGENTIC.TEAM_SETUP.SOURCE_REGISTRY s JOIN p ON ARRAY_CONTAINS(s.SOURCE_ID::VARIANT, p.SOURCE_IDS)\n),\noth AS (\n  SELECT TO_JSON(ARRAY_AGG(ARRAY_CONSTRUCT(COALESCE(q.OWNING_ENTITY, tq.TEAM_NAME), COALESCE(q.SHORT_NAME, SPLIT_PART(q.PRODUCT_NAME, '__', 2))))) AS OTHER_BASES\n  FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT q\n  JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM tq ON tq.TEAM_ID = q.TEAM_ID\n  JOIN p ON q.PRODUCT_ID <> p.PRODUCT_ID\n  WHERE q.IS_ACTIVE\n)\nSELECT p.*, src.SOURCES_JSON, oth.OTHER_BASES FROM p, src, oth"
       },
       "credentials": {
         "snowflake": {
@@ -167,7 +167,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT PRODUCT_ID AS \"productId\", '' AS \"requestId\", 'backfill' AS \"actor\" FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE IS_ACTIVE AND APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED') AND ENV_STAGE = 'SBX' AND PROVISIONED_AT IS NULL ORDER BY CREATED_AT LIMIT 1\n"
+        "query": "SELECT p.PRODUCT_ID AS \"productId\", '' AS \"requestId\", 'backfill' AS \"actor\" FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = p.TEAM_ID WHERE COALESCE(t.TARGET_PLATFORM, 'SNOWFLAKE') = 'SNOWFLAKE' AND p.IS_ACTIVE AND p.APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED') AND p.ENV_STAGE = 'SBX' AND p.PROVISIONED_AT IS NULL ORDER BY p.CREATED_AT LIMIT 1"
       },
       "credentials": {
         "snowflake": {

@@ -3,9 +3,9 @@
   "name": "Minerva – Access Provisioner",
   "description": "Provisions Snowflake access for Minerva teams from TEAM_MEMBER and REF_ROLE_ACCESS.",
   "active": true,
-  "activeVersionId": "e4e5e45d-3059-4de3-8bd5-c0cc26e2fb90",
+  "activeVersionId": "b2696db7-39da-4654-afe7-ccc3c5aa1ebc",
   "isArchived": false,
-  "versionCounter": 9,
+  "versionCounter": 10,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -49,7 +49,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.IS_ACTIVE, '{{ $json.requestId || '' }}' AS REQUEST_ID, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('role', g.SNOWFLAKE_ROLE, 'user', g.USER_NAME))) FROM MINERVA_AGENTIC.TEAM_SETUP.ACCESS_GRANT g WHERE g.IS_ACTIVE AND g.TEAM_ID = t.TEAM_ID) AS CURRENT_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('member', a.MEMBER_ROLE, 'tier', a.ACCESS_TIER))) FROM MINERVA_AGENTIC.TEAM_SETUP.REF_ROLE_ACCESS a) AS MAP_JSON FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t WHERE t.TEAM_ID = '{{ $json.teamId || '' }}' OR t.TEAM_NAME = '{{ $json.teamName || '' }}'"
+        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.IS_ACTIVE, '{{ $json.requestId || '' }}' AS REQUEST_ID, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('role', g.SNOWFLAKE_ROLE, 'user', g.USER_NAME))) FROM MINERVA_AGENTIC.TEAM_SETUP.ACCESS_GRANT g WHERE g.IS_ACTIVE AND g.TEAM_ID = t.TEAM_ID) AS CURRENT_JSON, (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('member', a.MEMBER_ROLE, 'tier', a.ACCESS_TIER))) FROM MINERVA_AGENTIC.TEAM_SETUP.REF_ROLE_ACCESS a) AS MAP_JSON FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t WHERE COALESCE(t.TARGET_PLATFORM, 'SNOWFLAKE') = 'SNOWFLAKE' AND (t.TEAM_ID = '{{ $json.teamId || '' }}' OR t.TEAM_NAME = '{{ $json.teamName || '' }}')"
       },
       "credentials": {
         "snowflake": {
@@ -152,7 +152,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT TEAM_ID AS \"teamId\", '' AS \"teamName\", '' AS \"requestId\" FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM"
+        "query": "SELECT t.TEAM_ID AS \"teamId\", '' AS \"teamName\", '' AS \"requestId\" FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t WHERE COALESCE(t.TARGET_PLATFORM, 'SNOWFLAKE') = 'SNOWFLAKE'"
       },
       "credentials": {
         "snowflake": {

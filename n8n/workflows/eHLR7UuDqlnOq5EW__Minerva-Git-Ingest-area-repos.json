@@ -3,9 +3,9 @@
   "name": "Minerva – Git Ingest (area repos)",
   "description": "Org webhook: verifies the GitHub signature, then syncs merged PRs in the four area repos (teams and data products) into Snowflake, re-provisions access and product schemas.",
   "active": true,
-  "activeVersionId": "383bded9-5c36-470d-b004-c972178b20d4",
+  "activeVersionId": "93015e0b-9948-40dd-91bc-205f2545d1ac",
   "isArchived": false,
-  "versionCounter": 3,
+  "versionCounter": 4,
   "sourceWorkflowId": null,
   "triggerCount": 1,
   "nodes": [
@@ -311,7 +311,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT PRODUCT_ID AS \"productId\", '' AS \"requestId\", 'git-ingest' AS \"actor\" FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE PRODUCT_NAME IN ({{ $json.names }}) AND IS_ACTIVE AND PROVISIONED_AT IS NULL AND COALESCE(ENV_STAGE, 'SBX') = 'SBX' AND APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED')"
+        "query": "SELECT p.PRODUCT_ID AS \"productId\", '' AS \"requestId\", 'git-ingest' AS \"actor\" FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p JOIN MINERVA_AGENTIC.TEAM_SETUP.TEAM t ON t.TEAM_ID = p.TEAM_ID WHERE COALESCE(t.TARGET_PLATFORM, 'SNOWFLAKE') = 'SNOWFLAKE' AND p.PRODUCT_NAME IN ({{ $json.names }}) AND p.IS_ACTIVE AND p.PROVISIONED_AT IS NULL AND COALESCE(p.ENV_STAGE, 'SBX') = 'SBX' AND p.APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED')"
       },
       "credentials": {
         "snowflake": {
