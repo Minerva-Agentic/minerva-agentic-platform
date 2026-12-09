@@ -45,6 +45,10 @@ if (kind === 'TEAM') {
   const existing = teams.find(t => t.teamName === teamName);
   if (teamName && mode === 'new' && existing) errors.push('Team ' + teamName + ' already exists. Choose "Add people to an existing team" instead.');
   if (teamName && mode === 'append' && !existing) errors.push('Team ' + teamName + ' does not exist yet. Choose "New team".');
+  // Primary warehouse (DEC-32). Main creates Snowflake teams only; refuse anything else
+  // rather than silently creating a Snowflake team. An existing team keeps its warehouse.
+  const plat = str(body.targetPlatform, 20).toUpperCase() || 'SNOWFLAKE';
+  if (mode === 'new' && plat !== 'SNOWFLAKE') errors.push('Primary warehouse ' + plat + ' is not open for requests yet. Choose Snowflake.');
   const purpose = str(body.purpose, 1000);
   if (mode === 'new' && !purpose) errors.push('Purpose is required for a new team.');
   const list = v => Array.from(new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\s\n]+/)).map(x => String(x).trim().toLowerCase()).filter(Boolean)));
@@ -79,6 +83,7 @@ if (kind === 'TEAM') {
 } else if (kind === 'PRODUCT') {
   teamName = str(body.teamName, 100).toUpperCase();
   const team = teams.find(t => t.teamName === teamName);
+  if (team && String(team.targetPlatform || 'SNOWFLAKE').toUpperCase() !== 'SNOWFLAKE') errors.push('Team ' + teamName + ' builds on ' + team.targetPlatform + ', which is not open for data product requests yet.');
   if (!team) errors.push('Pick a team.');
   const displayName = str(body.displayName, 120);
   const description = str(body.description, 2000);

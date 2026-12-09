@@ -144,7 +144,7 @@ Raw data is loaded into the `LH_` schemas **only** by the ingestion workflow (to
 - **Persona suffixes** (interim mapping from today's roles): `_READER` → `_DATACONSUMER`, `_ENGINEER` → `_DATAENGINEER`, `_PROC` → `_PROCDATAENGINEER` (+ the new `_PROCINGESTIONENGINEER`). Analyst/technical-analyst personas follow the D-6 renames.
 - **No team database.** A team has roles and a warehouse per environment; all data lives in product databases.
 - **Source reuse (I-05)** across products is left to the ingestion workflow design; each product has its own `LH_` schemas.
-- Length is not a concern (Snowflake allows 255 characters; the S3 63 / IAM 64 limits don't apply).
+- **Length (DEC-35):** a data product's name, the database `OWNING_ENTITY_PRODUCT_ENV`, is at most **63 characters** in every environment. Snowflake itself allows 255; 63 is the S3 bucket limit, so the same name carries to AWS and Databricks. Registration rejects a longer name (`MAX_PRODUCT_NAME` in `naming.js`).
 
 ---
 

@@ -8,13 +8,15 @@ const r = $input.first().json || {};
 const entities = parse(r.OWNING_ENTITIES);
 const products = parse(r.PRODUCTS);
 const teams = parse(r.TEAMS).map(t => ({
-  teamName: t.teamName, areaCode: t.areaCode, subgroup: t.subgroup,
+  teamName: t.teamName, areaCode: t.areaCode, subgroup: t.subgroup, targetPlatform: String(t.targetPlatform || 'SNOWFLAKE').toUpperCase(),
   owningEntityChoices: owningEntityChoices(t.teamName, t.areaCode, entities).map(c => ({ code: c.code, name: c.name, level: c.level })),
   products: products.filter(p => p.teamName === t.teamName).map(p => ({ displayName: p.displayName, classification: p.classification })),
 }));
 return [{ json: {
   areas: Object.keys(AREA_NAMES).map(k => ({ code: k.toUpperCase(), name: AREA_NAMES[k] })),
   teams,
+  // Primary warehouses (DEC-32, REF_TARGET_PLATFORM); this site only creates Snowflake teams.
+  platforms: parse(r.PLATFORMS).map(p => ({ code: p.code, name: p.name, available: p.available === true })),
   sources: SOURCE_CATALOG.map(c => ({ code: c[0], name: c[1], category: c[2], kind: c[3] })),
   layers: ['curated', 'serving', 'internal'],
   classifications: ['Public', 'Internal', 'Confidential', 'Restricted'],
