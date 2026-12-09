@@ -189,3 +189,15 @@ test('product DDL: engineers write CMP_ only in DEV and never create schemas', (
   const prd = buildEnvDdl(n, 'PROD', {}).map(d => d.sql);
   assert.ok(!prd.some(s => /CREATE TABLE, CREATE VIEW ON SCHEMA .* TO ROLE \S+_DATAENGINEER/.test(s)));
 });
+
+test('DEC-35: a data product name (OE_PRODUCT_ENV) is at most 63 characters', () => {
+  const { MAX_PRODUCT_NAME } = require('./naming.js');
+  assert.equal(MAX_PRODUCT_NAME, 63);
+  // corp_ehs_ (9) + product + _prd (4): a 50-character product is exactly 63.
+  const ok = normalizeRegistration({ ...base, displayName: 'a'.repeat(50) });
+  assert.deepEqual(ok.errors, []);
+  for (const e of Object.values(resolveNames({ team: 'CORP_EHS', owningEntity: ok.owningEntity, product: ok.product, dataLayers: ['curated'] }).environments)) assert.ok(e.database.length <= 63, e.database);
+  const long = normalizeRegistration({ ...base, displayName: 'a'.repeat(51) });
+  assert.equal(long.errors.length, 1);
+  assert.match(long.errors[0], /too long: .* is 64 characters and the limit is 63.*by 1 character\./);
+});

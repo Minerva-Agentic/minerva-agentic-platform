@@ -191,7 +191,7 @@
         { name: 'description', label: 'What data does it provide?', type: 'textarea', required: true },
         { name: 'businessPurpose', label: 'Which decisions or processes does it support?', type: 'textarea' } ],
       preview: productPreviewHtml,
-      validate: d => { const errs = []; if (!d.displayName) errs.push('Name is required.'); if (!d.description) errs.push('Description is required.'); const p = productNaming(d); if (p && p.norm.errors.length) errs.push(...p.norm.errors.filter(e => /environment word|start with a letter|already exists|name is required/i.test(e))); return { errs, warns: [] }; } },
+      validate: d => { const errs = []; if (!d.displayName) errs.push('Name is required.'); if (!d.description) errs.push('Description is required.'); const p = productNaming(d); if (p && p.norm.errors.length) errs.push(...p.norm.errors.filter(e => /environment word|start with a letter|already exists|name is required|too long/i.test(e))); return { errs, warns: [] }; } },
     { title: 'Classification', intro: 'Three quick questions suggest a level; you can change it. Confidential and Restricted products need the Data Owner\'s approval before the sandbox database is created.', fields: [
         { name: 'q_personal', label: 'Does it contain data about identifiable people (names, IDs, contact details)?', type: 'radio', required: true, options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },
         { name: 'q_health', label: 'Does it hold health, safety-incident or other regulated detail?', type: 'radio', required: true, options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }] },

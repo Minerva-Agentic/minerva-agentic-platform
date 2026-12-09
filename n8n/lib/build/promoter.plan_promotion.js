@@ -17,6 +17,10 @@ const LAYERS = ['curated', 'serving', 'internal'];
 const ENV_WORDS = ['snd', 'sbx', 'sandbox', 'dev', 'qa', 'uat', 'stg', 'staging', 'prd', 'prod', 'production', 'test'];
 const TAG_SCHEMA = 'MINERVA_AGENTIC.TEAM_SETUP';
 const IDENT = /^[A-Z][A-Z0-9_]*$/;
+// DEC-35: a data product's name (its database, OE_PRODUCT_ENV) is at most 63 characters
+// in every environment, so the same name fits AWS (S3, 63) and Databricks catalogs.
+const MAX_PRODUCT_NAME = 63;
+const productDbLength = dbBase => dbBase.length + 1 + Math.max(...Object.values(MINERVA_ENVS).map(e => e.length));
 
 // Lowercase token: letters, digits and single underscores.
 function tok(v) {
@@ -297,6 +301,10 @@ function normalizeRegistration(ctx) {
   const dbBase = oe + '_' + product;
   const existing = (ctx.existingBases || []).map(tok);
   if (product && existing.includes(dbBase)) errors.push('A data product named ' + dbBase + ' already exists.');
+  if (product && productDbLength(dbBase) > MAX_PRODUCT_NAME) {
+    const over = productDbLength(dbBase) - MAX_PRODUCT_NAME;
+    errors.push('Data product name is too long: ' + (dbBase + '_' + MINERVA_ENVS.PROD).toUpperCase() + ' is ' + productDbLength(dbBase) + ' characters and the limit is ' + MAX_PRODUCT_NAME + ' (owning entity, product and environment together). Shorten the product name by ' + over + ' character' + (over === 1 ? '' : 's') + '.');
+  }
 
   return {
     errors, warnings, team, owningEntity: oe, owningEntityLevel, product,
@@ -468,7 +476,7 @@ function buildMemberGrants(t, members, map) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { MINERVA_ENVS, SOURCE_CATALOG, ENTITY_LEVELS, tok, owningEntityChoices, matchOwningEntity, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };
+  module.exports = { MINERVA_ENVS, MAX_PRODUCT_NAME, productDbLength, SOURCE_CATALOG, ENTITY_LEVELS, tok, owningEntityChoices, matchOwningEntity, parseList, parseSource, matchSource, suggestSources, normalizeRegistration, resolveNames, resolveTeamNames, buildEnvDdl, buildTeamDdl, buildMemberGrants };
 }
 // ---- end n8n/lib/naming.js ----
 
