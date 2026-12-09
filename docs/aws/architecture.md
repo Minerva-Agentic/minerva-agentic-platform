@@ -141,7 +141,7 @@ Each is idempotent and returns exactly what changed, and n8n logs the result to 
 | 4 | Registry: `TARGET_PLATFORM`, `REF_TARGET_PLATFORM`, `PLATFORM_ENVIRONMENT` (main, migration 036) and the Snowflake-only guard; AWS renderer `n8n/lib/naming_aws.js` | Done 2026-12-09 |
 | 5 | Provisioner Lambda + n8n workflows; event bus and SNS → n8n → Snowflake | Not started |
 | 6 | Promotion (including first-promotion builds), retirement | Not started |
-| 7 | Intake site selector on its own CloudFront distribution | Not started |
+| 7 | Intake site selector on its own CloudFront distribution | Selector built in `web/` on this branch (Primary warehouse step for new teams; AWS names previewed from `naming_aws.js`; AWS requests blocked until the AWS path is live; Databricks disabled). Own distribution not created yet. |
 | 8 | Nightly drift check logged to Snowflake | Not started |
 
 ## 10. Apply order and manual steps

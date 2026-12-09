@@ -30,7 +30,7 @@
     switch (f.type) {
       case 'textarea': return '<div class="field">' + lbl + help + '<textarea id="f_' + f.name + '" name="' + f.name + '" placeholder="' + h(f.placeholder || '') + '">' + h(v) + '</textarea></div>';
       case 'select': return '<div class="field">' + lbl + help + '<select id="f_' + f.name + '" name="' + f.name + '"><option value="">Choose…</option>' + f.options.map(o => '<option value="' + h(o.value) + '"' + (v === o.value ? ' selected' : '') + '>' + h(o.label) + '</option>').join('') + '</select></div>';
-      case 'radio': return '<fieldset class="field"><legend class="lbl">' + h(f.label) + '</legend>' + help + '<div class="choices' + (f.options.length <= 3 && f.options.every(o => !o.help && o.label.length <= 5) ? ' row' : '') + '">' + f.options.map(o => '<label><input type="radio" name="' + f.name + '" value="' + h(o.value) + '"' + (v === o.value ? ' checked' : '') + '><span>' + h(o.label) + (o.help ? ' <span class="muted">— ' + h(o.help) + '</span>' : '') + '</span></label>').join('') + '</div></fieldset>';
+      case 'radio': return '<fieldset class="field"><legend class="lbl">' + h(f.label) + '</legend>' + help + '<div class="choices' + (f.options.length <= 3 && f.options.every(o => !o.help && o.label.length <= 5) ? ' row' : '') + '">' + f.options.map(o => '<label' + (o.disabled ? ' class="disabled"' : '') + '><input type="radio" name="' + f.name + '" value="' + h(o.value) + '"' + (v === o.value ? ' checked' : '') + (o.disabled ? ' disabled' : '') + '><span>' + h(o.label) + (o.help ? ' <span class="muted">— ' + h(o.help) + '</span>' : '') + '</span></label>').join('') + '</div></fieldset>';
       case 'checkboxes': return '<fieldset class="field"><legend class="lbl">' + h(f.label) + '</legend>' + help + '<div class="choices">' + f.options.map(o => '<label><input type="checkbox" name="' + f.name + '" value="' + h(o.value) + '"' + ((v || []).includes(o.value) ? ' checked' : '') + '><span>' + h(o.label) + (o.help ? ' <span class="muted">— ' + h(o.help) + '</span>' : '') + '</span></label>').join('') + '</div></fieldset>';
       case 'sources': return renderSources();
       default: return '<div class="field">' + lbl + help + '<input type="' + (f.type === 'email' ? 'email' : 'text') + '" id="f_' + f.name + '" name="' + f.name + '" value="' + h(v) + '" placeholder="' + h(f.placeholder || '') + '"></div>';
@@ -91,6 +91,8 @@
     let out = '<h3>What will be created</h3>';
     if (norm.warnings.length) out += '<div class="warn"><ul>' + norm.warnings.map(w => '<li>' + h(w) + '</li>').join('') + '</ul></div>';
     if (norm.errors.length) return out + '<div class="errors"><ul>' + norm.errors.map(e => '<li>' + h(e) + '</li>').join('') + '</ul></div>';
+    const plat = teamPlatform(d.teamName);
+    if (plat === 'AWS' && typeof resolveAwsNames === 'function') return out + '<p class="muted">Primary warehouse: AWS (sandbox shown)</p>' + awsProductPreviewHtml(norm);
     const e = names.environments, kv = (k, v) => '<div class="kv"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
     out += '<dl class="kvs">'
       + kv('Product', '<code>' + h(d.teamName + '__' + norm.product.toUpperCase()) + '</code>')
@@ -108,8 +110,13 @@
     const tn = resolveTeamNames(name, 'SBX');
     const existing = teamByName(name);
     const kv = (k, v) => '<div class="kv"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+    const plat = existing ? teamPlatform(name) : platformOf(d);
     let out = '<h3>What will be created</h3><dl class="kvs">'
       + kv('Team', '<code>' + h(name) + '</code>' + (existing ? '<span class="pill warn">already exists</span>' : ''))
+      + kv('Primary warehouse', h(PLATFORM_LABEL[plat] || plat) + (notLive(plat) ? '<span class="pill warn">preview</span>' : ''))
+      + '</dl>';
+    if (plat === 'AWS' && typeof resolveAwsTeamNames === 'function') return out + awsTeamPreviewHtml(name);
+    out += '<dl class="kvs">'
       + kv('Sandbox warehouse', '<code>' + h(tn.warehouse.name) + '</code>')
       + kv('Roles', '<code>' + h(tn.roles.dataConsumer) + '</code> for everyone<br><code>' + h(tn.roles.dataEngineer) + '</code> for Data Engineers')
       + '</dl>';
@@ -119,6 +126,53 @@
   }
   const teamNameOf = d => (d.areaCode && d.subgroup) ? d.areaCode + '_' + String(d.subgroup).toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') : '';
   const similarTokens = (a, b) => { const A = new Set(tok(a).split('_')), B = tok(b).split('_').filter(Boolean); return B.length > 0 && B.some(x => x.length > 2 && A.has(x)); };
+
+  // ---------- primary warehouse (DEC-32, branch platform/aws) ----------
+  // Snowflake is live. AWS shows its names (naming_aws.js) but cannot be sent until the
+  // AWS provisioning path exists; Databricks is listed and disabled.
+  const PLATFORM_LABEL = { SNOWFLAKE: 'Snowflake', AWS: 'AWS', DATABRICKS: 'Databricks' };
+  const AWS_LIVE = false;
+  const platformOptions = () => {
+    const ref = Array.isArray(lists.platforms) && lists.platforms.length ? lists.platforms
+      : [{ code: 'SNOWFLAKE', available: true }, { code: 'AWS', available: false }, { code: 'DATABRICKS', available: false }];
+    return ref.map(p => {
+      const code = String(p.code || p.platform || '').toUpperCase();
+      const live = code === 'SNOWFLAKE' || (code === 'AWS' && AWS_LIVE) || p.available === true;
+      const preview = code === 'AWS' && !live && typeof resolveAwsNames === 'function';
+      return { value: code, label: p.name || PLATFORM_LABEL[code] || code, disabled: !live && !preview,
+        help: live ? 'available now' : preview ? 'preview: see the AWS names; requests open when the AWS path is live' : 'coming soon' };
+    });
+  };
+  const platformOf = d => (d.targetPlatform || 'SNOWFLAKE').toUpperCase();
+  const teamPlatform = name => { const t = teamByName(name); return t && t.targetPlatform ? String(t.targetPlatform).toUpperCase() : 'SNOWFLAKE'; };
+  const notLive = p => p !== 'SNOWFLAKE' && !(p === 'AWS' && AWS_LIVE);
+  const notLiveMsg = p => (PLATFORM_LABEL[p] || p) + ' is not open for requests yet. You can preview the names; to send the request now, choose Snowflake. The warehouse cannot be changed after the team is set up.';
+  const acctLine = (abbr, id) => '<code>' + h(abbr) + '</code><span class="muted"> ' + h(id) + '</span>';
+  function awsTeamPreviewHtml(name) {
+    const t = resolveAwsTeamNames(name, name, 'SBX'), e = AWS_STAGES.SBX, oe = tok(name);
+    const kv = (k, v) => '<div class="kv"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+    return '<dl class="kvs">'
+      + kv('Accounts', acctLine(acctAbbr(e.platEnv, 'lakehouse'), AWS_ACCOUNTS[acctAbbr(e.platEnv, 'lakehouse')]) + '<br>' + acctLine(acctAbbr(e.platEnv, 'compute'), AWS_ACCOUNTS[acctAbbr(e.platEnv, 'compute')]))
+      + kv('Athena workgroup', '<code>' + h(t.workgroup) + '</code>')
+      + kv('Proc roles', '<code>' + h(oe + '_' + e.platEnv + '_procdataengineer') + '</code><br><code>' + h(oe + '_' + e.platEnv + '_procingestionengineer') + '</code>')
+      + kv('Groups', '<code>' + h(t.groups.dataConsumer) + '</code><br><code>' + h(t.groups.dataEngineer) + '</code>')
+      + '</dl>';
+  }
+  function awsProductPreviewHtml(norm) {
+    const a = resolveAwsNames({ team: norm.team, owningEntity: norm.owningEntity, product: norm.product, dataLayers: norm.dataLayers, servingPurpose: norm.servingPurpose, sources: norm.sources });
+    if (a.errors.length) return '<div class="errors"><ul>' + a.errors.map(e => '<li>' + h(e) + '</li>').join('') + '</ul></div>';
+    const s = a.environments.SBX, kv = (k, v) => '<div class="kv"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+    return '<dl class="kvs">'
+      + kv('Lakehouse account', acctLine(s.lakehouse.acctAbbr, s.lakehouse.accountId))
+      + kv('Lakehouse buckets', Object.values(s.lakehouse.buckets).map(b => '<code>' + h(b) + '</code>').join('<br>'))
+      + (s.lakehouse.databases.length ? kv('Raw databases', s.lakehouse.databases.map(d => '<code>' + h(d.name) + '</code>').join('<br>')) : '')
+      + kv('Compute account', acctLine(s.compute.acctAbbr, s.compute.accountId))
+      + kv('Data product bucket', '<code>' + h(s.compute.buckets.dp) + '</code>')
+      + kv('Glue databases', s.compute.databases.map(d => '<code>' + h(d.name) + '</code>').join('<br>'))
+      + kv('Athena workgroup', '<code>' + h(s.compute.workgroup) + '</code>')
+      + kv('Promotion path', ['DEV', 'UAT', 'PROD'].map(k => '<code>' + h(a.environments[k].compute.databases[0].name) + '</code><span class="muted"> (' + h(a.environments[k].compute.acctAbbr) + ')</span>').join('<span class="muted"> › </span>'))
+      + '</dl>';
+  }
 
   // ---------- step definitions ----------
   const yourDetails = { title: 'About you', intro: 'So the reviewer can reach you with the result.', fields: [
@@ -179,6 +233,10 @@
         { name: 'subgroup', label: 'Subgroup', type: 'text', required: true, placeholder: 'e.g. EHS, Supply Chain Analytics', help: 'For an existing team, type its subgroup exactly as listed: ' + lists.teams.map(t => t.teamName).join(', ') } ],
       preview: teamPreviewHtml,
       validate: d => { const errs = []; if (!d.memberMode) errs.push('Choose new team or add people.'); if (!d.areaCode) errs.push('Pick a corporate area.'); const name = teamNameOf(d); if (!name) errs.push('Subgroup is required.'); else if (d.memberMode === 'new' && teamByName(name)) errs.push('Team ' + name + ' already exists; choose "Add people to an existing team".'); else if (d.memberMode === 'append' && !teamByName(name)) errs.push('Team ' + name + ' does not exist yet; choose "New team".'); return { errs, warns: [] }; } },
+    { title: 'Primary warehouse', intro: 'Where the team\'s data products are built. Every platform has the same sandbox, DEV, UAT and PROD stages, and all approvals and logs stay in one place. This is chosen once and cannot be changed after setup.', when: d => d.memberMode !== 'append', fields: [
+        { name: 'targetPlatform', label: 'Primary warehouse', type: 'radio', required: true, options: platformOptions } ],
+      preview: teamPreviewHtml,
+      validate: d => { const p = platformOf(d); if (!d.targetPlatform) return { errs: ['Choose a primary warehouse.'], warns: [] }; return { errs: [], warns: notLive(p) ? [notLiveMsg(p)] : [] }; } },
     { title: 'Purpose', intro: 'What the team is for, in a sentence or two.', when: d => d.memberMode !== 'append', fields: [{ name: 'purpose', label: 'Team purpose', type: 'textarea', required: true }],
       validate: d => ({ errs: d.purpose ? [] : ['Purpose is required for a new team.'], warns: [] }) },
     { title: 'Leaders', intro: d => d.memberMode === 'append' ? 'Only fill in a role to replace who holds it.' : 'One person each. The Data Owner approves classifications; the Data Leader confirms registrations.', fields: [
@@ -207,7 +265,7 @@
         + row('Other', [d.outputPorts, d.refreshSla, d.consumers].filter(Boolean).map(h).join(' · '));
       return '<table class="summary">' + rows + '</table>';
     }
-    rows += row('Request', d.memberMode === 'append' ? 'Add people to an existing team' : 'New team') + row('Team', h(teamNameOf(d))) + row('Area', h(AREA_LABEL[d.areaCode] || d.areaCode)) + row('Purpose', h(d.purpose))
+    rows += row('Request', d.memberMode === 'append' ? 'Add people to an existing team' : 'New team') + row('Team', h(teamNameOf(d))) + row('Area', h(AREA_LABEL[d.areaCode] || d.areaCode)) + (d.memberMode === 'append' ? '' : row('Primary warehouse', h(PLATFORM_LABEL[platformOf(d)] || platformOf(d)))) + row('Purpose', h(d.purpose))
       + row('Data Leader', h(d.dataLeader)) + row('Data Owner', h(d.dataOwner)) + row('Architect', h(d.architect)) + row('Data Engineers', splitEmails(d.dataEngineers).map(h).join('<br>')) + row('Data Consumers', splitEmails(d.dataConsumers).map(h).join('<br>')) + row('Data Analysts', splitEmails(d.dataAnalysts).map(h).join('<br>'));
     return '<table class="summary">' + rows + '</table>';
   }
@@ -242,7 +300,7 @@
     box.hidden = !(errs.length || warns.length);
   }
   function start(k) {
-    kind = k; step = 0; data = { dataLayers: ['curated'], memberMode: 'new', sources: [] };
+    kind = k; step = 0; data = { dataLayers: ['curated'], memberMode: 'new', sources: [], targetPlatform: 'SNOWFLAKE' };
     try { const saved = JSON.parse(localStorage.getItem(draftKey()) || 'null'); if (saved && typeof saved === 'object' && confirm('Continue the request you started earlier?')) data = Object.assign(data, saved); } catch (e) { /* ignore */ }
     document.querySelectorAll('.card').forEach(x => x.removeAttribute('aria-busy'));
     $('#home').hidden = true; $('#done').hidden = true; $('#wizard').hidden = false;
@@ -251,6 +309,9 @@
   async function submit() {
     collect();
     const body = Object.assign({ kind, website: $('#website').value }, data);
+    const plat = kind === 'TEAM' ? (data.memberMode === 'append' ? teamPlatform(teamNameOf(data)) : platformOf(data)) : teamPlatform(data.teamName);
+    if (notLive(plat)) { showErrors([notLiveMsg(plat)], []); return; }
+    if (kind === 'TEAM' && data.memberMode !== 'append') body.targetPlatform = plat; else delete body.targetPlatform;
     if (kind === 'PRODUCT') body.sources = (data.sources || []).filter(s => s.system).map(s => ({ system: s.system, instance: s.instance, cdp: s.cdp }));
     $('#next').disabled = true; $('#next').textContent = 'Sending…';
     let res, json;
