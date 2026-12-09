@@ -99,7 +99,7 @@ Each step writes Snowflake before it returns.
 | 2 | Terraform: account, platform, stages (validated, not applied) | Written; needs a Databricks account service principal and the AWS accounts to finish activating |
 | 3 | Okta SAML + SCIM to the Databricks account | Not started |
 | 4 | Snowflake: storage integration and audit load | Not started (needs ACCOUNTADMIN) |
-| 5 | n8n Databricks workflows behind the platform contract | Not started |
+| 5 | n8n Databricks workflows behind the platform contract | Built 2026-12-09 (DEC-38): Databricks Provisioner `0rcPGM1iGZxrWWxV` (published; records + queue) and Databricks Operation Runner `gA2thQJiLIZdjf75` (draft until the n8n AWS (IAM) credential exists). Lambda `minerva-dbx-provisioner` (`platform/provisioner/handler.py`) applies the queued calls with the account service principal from Secrets Manager, and hands ownership to the Proc service principals. Written, not applied. |
 | 6 | Promotion and retirement | Not started |
 | 7 | Global intake site lists Databricks with live previews | Depends on the main-side platform contract |
 | 8 | Drift check | Not started |

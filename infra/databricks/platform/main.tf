@@ -6,7 +6,8 @@
 terraform {
   required_version = ">= 1.10"
   required_providers {
-    aws = { source = "hashicorp/aws", version = "~> 6.0" }
+    aws     = { source = "hashicorp/aws", version = "~> 6.0" }
+    archive = { source = "hashicorp/archive", version = "~> 2.7" }
   }
   backend "s3" {
     bucket       = "minerva-tfstate-573509103721"
@@ -113,5 +114,71 @@ resource "aws_codebuild_project" "dbx_env_deploy" {
   }
 }
 
+# ---------------------------------------------------------------- provisioner (phase 5, DEC-38)
+# Runs one queued PLATFORM_OPERATION at a time for the n8n "Minerva – Databricks Operation Runner":
+# Proc service principals, SQL warehouses, product catalogs and grants, with the account service
+# principal's OAuth credentials from the secret above (they never reach n8n). Code: provisioner/handler.py.
+data "archive_file" "provisioner" {
+  type        = "zip"
+  source_file = "${path.module}/provisioner/handler.py"
+  output_path = "${path.module}/.build/provisioner.zip"
+}
+
+resource "aws_iam_role" "provisioner" {
+  name = "minerva-dbx-provisioner"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole" }]
+  })
+}
+
+resource "aws_cloudwatch_log_group" "provisioner" {
+  name              = "/aws/lambda/minerva-dbx-provisioner"
+  retention_in_days = 400
+}
+
+resource "aws_iam_role_policy" "provisioner" {
+  name = "read-databricks-secret"
+  role = aws_iam_role.provisioner.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      { Effect = "Allow", Action = ["secretsmanager:GetSecretValue"], Resource = aws_secretsmanager_secret.databricks.arn },
+      { Effect = "Allow", Action = ["logs:CreateLogStream", "logs:PutLogEvents"], Resource = "${aws_cloudwatch_log_group.provisioner.arn}:*" },
+    ]
+  })
+}
+
+resource "aws_lambda_function" "provisioner" {
+  function_name    = "minerva-dbx-provisioner"
+  role             = aws_iam_role.provisioner.arn
+  runtime          = "python3.13"
+  handler          = "handler.handler"
+  filename         = data.archive_file.provisioner.output_path
+  source_code_hash = data.archive_file.provisioner.output_base64sha256
+  timeout          = 600
+  memory_size      = 256
+  environment {
+    variables = { DATABRICKS_SECRET_ID = aws_secretsmanager_secret.databricks.name }
+  }
+  depends_on = [aws_cloudwatch_log_group.provisioner]
+}
+
+# n8n Cloud calls the provisioner with this user's access key (n8n credential type "AWS (IAM)").
+# It may only invoke this function. Create the access key by hand and paste it straight into n8n.
+resource "aws_iam_user" "n8n_invoker" {
+  name = "minerva-n8n-dbx-invoker"
+}
+
+resource "aws_iam_user_policy" "n8n_invoker" {
+  name = "invoke-dbx-provisioner"
+  user = aws_iam_user.n8n_invoker.name
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.provisioner.arn }]
+  })
+}
+
+output "provisioner_function_arn" { value = aws_lambda_function.provisioner.arn }
 output "codebuild_project" { value = aws_codebuild_project.dbx_env_deploy.name }
 output "secret_arn" { value = aws_secretsmanager_secret.databricks.arn }
