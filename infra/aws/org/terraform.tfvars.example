@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored). Each member account needs a unique root email;
+# plus-addressing on one inbox works, e.g. "you+minerva-%s@example.com" -> you+minerva-dev-lh1@example.com
+account_email_pattern = "you+minerva-%s@example.com"
+monthly_budget_usd    = 50

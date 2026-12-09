@@ -40,6 +40,7 @@
 | OC-24 | Product workspace built automatically at registration: one database per product, lakehouse/compute as `LH_`/`CMP_` schemas separated by Proc ownership | Separate requests to provision lakehouse and compute accounts and Glue databases | Built (DEC-25) | 2026-12-07 |
 | OC-25 | Owning-entity list maintained by the agent: every team becomes a subgroup entry automatically; stewards add functions | A curated abbreviations list maintained by hand | Built (DEC-28) | 2026-12-07 |
 | OC-26 | Public step-by-step intake site; requests wait for one reviewer, then the agent provisions | Chat or form intake straight into provisioning; ticket queues for new teams | Built (DEC-30) | 2026-12-07 |
+| OC-27 | Warehouse chosen per team (Snowflake / AWS / Databricks); AWS stages built by the agent on first promotion, in Minerva lakehouse/compute accounts | Platform team pre-builds every environment and account before any product needs it | Designed (branch `platform/aws`) | 2026-12-09 |
 
 Entries OC-18 to OC-22 come from the data product registration design (`product-intake-design.md`, `intake-optimization-pass2.md`). OC-19 to OC-22 are the agentic-unique core; OC-18 is a convenience layer. All open decisions were resolved to their defaults on 2026-12-07; "Decided" statuses mean approved to build, not yet built.
 
@@ -183,3 +184,18 @@ Entries OC-18 to OC-22 come from the data product registration design (`product-
 - **Human-first:** a person raises a ticket or fills a long form; an administrator keys the team or product into each system.
 - **Agentic-first:** anyone can open the intake site (no sign-in) and answer short questions one at a time, with the Snowflake names previewed live. One reviewer approves from an emailed link; the platform then creates the team or product in the sandbox exactly as the Orchestrator would, and emails the submitter.
 - **Control:** nothing is created until a reviewer in `WEB_REVIEWERS` approves; the AI check (duplicates, classification, canonical name) is advisory and stored with the request; every request keeps payload, naming, AI findings, decision, worker result, IP and user agent in `WEB_SUBMISSION`; WAF rate limits and a bot trap limit abuse; trial mode routes all emails to the trial address.
+
+### OC-27 Warehouse choice and environments built on first promotion (AWS)
+- **Human-first:** the platform team decides the warehouse, and builds every environment and account before any product needs it, through a ticket.
+- **Agentic-first:**
+  - The requesting team picks its primary warehouse (Snowflake, AWS or Databricks) on the intake site.
+  - On AWS, the agent builds UAT and PROD the moment the first product is promoted into them. The Environment Promoter starts a Terraform build of a pinned, reviewed commit and promotes the waiting products when it finishes.
+  - Accounts follow Minerva's lakehouse/compute split (DEC-34).
+- **Control:**
+  - Promotion approvals are unchanged.
+  - Only the Promoter can start a build. PRD accounts trust only the deployer, and the buildspec refuses commits that aren't on `platform/aws`.
+  - Every build has a Snowflake change record, with its plan stored as evidence.
+  - SCPs block human data writes in Sandbox, every Lakehouse account, Prod compute, and UAT data.
+  - Snowflake remains the system of record for every platform.
+- **Status:** Designed 2026-12-09 (DEC-32, DEC-33, DEC-34).
+
