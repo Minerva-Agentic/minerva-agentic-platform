@@ -1,4 +1,6 @@
-// Minerva intake site: step-by-step team and data product requests (DEC-30).
+// Minerva intake site: step-by-step team and data product requests (DEC-30), the one global
+// intake for every warehouse (DEC-37): Snowflake names come from naming.js here; other
+// warehouses' names come from /api/preview, served by the workflow each platform registered.
 // Pull-down data comes from /api/lists; naming previews use naming.js (the same
 // code n8n runs); the server re-validates everything and a reviewer approves.
 (() => {
@@ -30,7 +32,7 @@
     switch (f.type) {
       case 'textarea': return '<div class="field">' + lbl + help + '<textarea id="f_' + f.name + '" name="' + f.name + '" placeholder="' + h(f.placeholder || '') + '">' + h(v) + '</textarea></div>';
       case 'select': return '<div class="field">' + lbl + help + '<select id="f_' + f.name + '" name="' + f.name + '"><option value="">Choose…</option>' + f.options.map(o => '<option value="' + h(o.value) + '"' + (v === o.value ? ' selected' : '') + '>' + h(o.label) + '</option>').join('') + '</select></div>';
-      case 'radio': return '<fieldset class="field"><legend class="lbl">' + h(f.label) + '</legend>' + help + '<div class="choices' + (f.options.length <= 3 && f.options.every(o => !o.help && o.label.length <= 5) ? ' row' : '') + '">' + f.options.map(o => '<label><input type="radio" name="' + f.name + '" value="' + h(o.value) + '"' + (v === o.value ? ' checked' : '') + '><span>' + h(o.label) + (o.help ? ' <span class="muted">— ' + h(o.help) + '</span>' : '') + '</span></label>').join('') + '</div></fieldset>';
+      case 'radio': return '<fieldset class="field"><legend class="lbl">' + h(f.label) + '</legend>' + help + '<div class="choices' + (f.options.length <= 3 && f.options.every(o => !o.help && o.label.length <= 5) ? ' row' : '') + '">' + f.options.map(o => '<label' + (o.disabled ? ' class="disabled"' : '') + '><input type="radio" name="' + f.name + '" value="' + h(o.value) + '"' + (v === o.value ? ' checked' : '') + (o.disabled ? ' disabled' : '') + '><span>' + h(o.label) + (o.help ? ' <span class="muted">— ' + h(o.help) + '</span>' : '') + '</span></label>').join('') + '</div></fieldset>';
       case 'checkboxes': return '<fieldset class="field"><legend class="lbl">' + h(f.label) + '</legend>' + help + '<div class="choices">' + f.options.map(o => '<label><input type="checkbox" name="' + f.name + '" value="' + h(o.value) + '"' + ((v || []).includes(o.value) ? ' checked' : '') + '><span>' + h(o.label) + (o.help ? ' <span class="muted">— ' + h(o.help) + '</span>' : '') + '</span></label>').join('') + '</div></fieldset>';
       case 'sources': return renderSources();
       default: return '<div class="field">' + lbl + help + '<input type="' + (f.type === 'email' ? 'email' : 'text') + '" id="f_' + f.name + '" name="' + f.name + '" value="' + h(v) + '" placeholder="' + h(f.placeholder || '') + '"></div>';
@@ -85,6 +87,11 @@
     return { norm, names };
   }
   function productPreviewHtml(d) {
+    const plat = teamPlatform(d.teamName);
+    if (plat !== 'SNOWFLAKE' && d.teamName && d.displayName) {
+      return '<h3>What will be created</h3>' + rowsHtml(remotePreview({ kind: 'PRODUCT', platform: plat, teamName: d.teamName, displayName: d.displayName, owningEntity: d.owningEntity || '',
+        dataLayers: d.dataLayers && d.dataLayers.length ? d.dataLayers : ['curated'], servingPurpose: d.servingPurpose || '', sources: (d.sources || []).filter(s => s.system) }));
+    }
     const p = productNaming(d);
     if (!p) return '';
     const { norm, names } = p;
@@ -108,8 +115,13 @@
     const tn = resolveTeamNames(name, 'SBX');
     const existing = teamByName(name);
     const kv = (k, v) => '<div class="kv"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+    const plat = existing ? teamPlatform(name) : platformOf(d);
     let out = '<h3>What will be created</h3><dl class="kvs">'
       + kv('Team', '<code>' + h(name) + '</code>' + (existing ? '<span class="pill warn">already exists</span>' : ''))
+      + kv('Primary warehouse', h(platName(plat)) + (isOpen(plat) ? '' : '<span class="pill warn">preview</span>'))
+      + '</dl>';
+    if (plat !== 'SNOWFLAKE') return out + rowsHtml(remotePreview({ kind: 'TEAM', platform: plat, teamName: name }));
+    out += '<dl class="kvs">'
       + kv('Sandbox warehouse', '<code>' + h(tn.warehouse.name) + '</code>')
       + kv('Roles', '<code>' + h(tn.roles.dataConsumer) + '</code> for everyone<br><code>' + h(tn.roles.dataEngineer) + '</code> for Data Engineers')
       + '</dl>';
@@ -119,6 +131,39 @@
   }
   const teamNameOf = d => (d.areaCode && d.subgroup) ? d.areaCode + '_' + String(d.subgroup).toUpperCase().replace(/&/g, ' AND ').replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') : '';
   const similarTokens = (a, b) => { const A = new Set(tok(a).split('_')), B = tok(b).split('_').filter(Boolean); return B.length > 0 && B.some(x => x.length > 2 && A.has(x)); };
+
+  // ---------- primary warehouse (DEC-32, DEC-37) ----------
+  const platforms = () => (lists.platforms && lists.platforms.length ? lists.platforms : [{ code: 'SNOWFLAKE', name: 'Snowflake', available: true, preview: true }]);
+  const platInfo = code => platforms().find(p => p.code === code) || { code, name: code, available: code === 'SNOWFLAKE', preview: code === 'SNOWFLAKE' };
+  const platName = code => platInfo(code).name || code;
+  const isOpen = code => !!platInfo(code).available;
+  const platformOptions = () => platforms().map(p => ({ value: p.code, label: p.name, disabled: !p.available && !p.preview,
+    help: p.available ? 'available now' : p.preview ? 'preview: see its names; requests open when it goes live' : 'coming soon' }));
+  const platformOf = d => (d.targetPlatform || 'SNOWFLAKE').toUpperCase();
+  const teamPlatform = name => { const t = teamByName(name); return t && t.targetPlatform ? String(t.targetPlatform).toUpperCase() : 'SNOWFLAKE'; };
+  const notOpenMsg = code => platName(code) + ' is not open for requests yet. You can preview its names; to send the request now, choose an open warehouse. The warehouse cannot be changed after the team is set up.';
+  // Server-side previews, cached by request and refreshed when the answer arrives.
+  const remote = { cache: new Map(), want: '', timer: null };
+  function remotePreview(body) {
+    const key = JSON.stringify(body);
+    remote.want = key;
+    if (remote.cache.has(key)) return remote.cache.get(key);
+    clearTimeout(remote.timer);
+    remote.timer = setTimeout(() => {
+      fetch(API + '/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: key })
+        .then(r => r.json()).catch(() => ({ ok: false, errors: ['The name preview is not available right now.'] }))
+        .then(j => { remote.cache.set(key, j); if (remote.want === key) updatePreview(); });
+    }, 350);
+    return null;
+  }
+  function rowsHtml(j) {
+    if (!j) return '<p class="empty">Loading the names…</p>';
+    let out = '';
+    if (j.warnings && j.warnings.length) out += '<div class="warn"><ul>' + j.warnings.map(w => '<li>' + h(w) + '</li>').join('') + '</ul></div>';
+    if (j.errors && j.errors.length) return out + '<div class="errors"><ul>' + j.errors.map(e => '<li>' + h(e) + '</li>').join('') + '</ul></div>';
+    return out + (j.title ? '<p class="muted">' + h(j.title) + '</p>' : '') + '<dl class="kvs">' + (j.rows || []).map(r => '<div class="kv"><dt>' + h(r.k) + '</dt><dd>'
+      + r.v.map(x => '<code>' + h(x) + '</code>').join('<br>') + (r.note ? '<span class="muted"> ' + h(r.note) + '</span>' : '') + '</dd></div>').join('') + '</dl>';
+  }
 
   // ---------- step definitions ----------
   const yourDetails = { title: 'About you', intro: 'So the reviewer can reach you with the result.', fields: [
@@ -179,6 +224,10 @@
         { name: 'subgroup', label: 'Subgroup', type: 'text', required: true, placeholder: 'e.g. EHS, Supply Chain Analytics', help: 'For an existing team, type its subgroup exactly as listed: ' + lists.teams.map(t => t.teamName).join(', ') } ],
       preview: teamPreviewHtml,
       validate: d => { const errs = []; if (!d.memberMode) errs.push('Choose new team or add people.'); if (!d.areaCode) errs.push('Pick a corporate area.'); const name = teamNameOf(d); if (!name) errs.push('Subgroup is required.'); else if (d.memberMode === 'new' && teamByName(name)) errs.push('Team ' + name + ' already exists; choose "Add people to an existing team".'); else if (d.memberMode === 'append' && !teamByName(name)) errs.push('Team ' + name + ' does not exist yet; choose "New team".'); return { errs, warns: [] }; } },
+    { title: 'Primary warehouse', intro: 'Where the team\'s data products are built. Every warehouse has the same sandbox, DEV, UAT and PROD stages, and all approvals and logs stay in one place. This is chosen once and cannot be changed after setup.', when: d => d.memberMode !== 'append', fields: [
+        { name: 'targetPlatform', label: 'Primary warehouse', type: 'radio', required: true, options: platformOptions } ],
+      preview: teamPreviewHtml,
+      validate: d => { if (!d.targetPlatform) return { errs: ['Choose a primary warehouse.'], warns: [] }; const p = platformOf(d); return { errs: [], warns: isOpen(p) ? [] : [notOpenMsg(p)] }; } },
     { title: 'Purpose', intro: 'What the team is for, in a sentence or two.', when: d => d.memberMode !== 'append', fields: [{ name: 'purpose', label: 'Team purpose', type: 'textarea', required: true }],
       validate: d => ({ errs: d.purpose ? [] : ['Purpose is required for a new team.'], warns: [] }) },
     { title: 'Leaders', intro: d => d.memberMode === 'append' ? 'Only fill in a role to replace who holds it.' : 'One person each. The Data Owner approves classifications; the Data Leader confirms registrations.', fields: [
@@ -201,13 +250,13 @@
     let rows = row('Your email', h(d.submitterEmail) + (d.submitterName ? ' (' + h(d.submitterName) + ')' : ''));
     if (kind === 'PRODUCT') {
       const p = productNaming(d);
-      rows += row('Team', h(d.teamName)) + row('Product', h(d.displayName)) + row('Description', h(d.description)) + row('Business purpose', h(d.businessPurpose)) + row('Owner', h(d.productOwner))
+      rows += row('Team', h(d.teamName) + ' · ' + h(platName(teamPlatform(d.teamName)))) + row('Product', h(d.displayName)) + row('Description', h(d.description)) + row('Business purpose', h(d.businessPurpose)) + row('Owner', h(d.productOwner))
         + row('Classification', h(d.classification) + (d.domain ? ' · ' + h(d.domain) : '')) + row('Owning entity', h(d.owningEntity)) + row('Layers', h((d.dataLayers || []).join(', ')) + (d.servingPurpose ? ' (serving: ' + h(d.servingPurpose) + ')' : ''))
         + row('Sources', (d.sources || []).filter(s => s.system).map(s => { const c = lists.sources.find(x => x.code === s.system); return h((c ? c.name : s.system) + (s.instance ? ' / ' + s.instance : '') + (s.cdp ? ' (via CDP)' : '')); }).join('<br>') || 'not sure yet')
         + row('Other', [d.outputPorts, d.refreshSla, d.consumers].filter(Boolean).map(h).join(' · '));
       return '<table class="summary">' + rows + '</table>';
     }
-    rows += row('Request', d.memberMode === 'append' ? 'Add people to an existing team' : 'New team') + row('Team', h(teamNameOf(d))) + row('Area', h(AREA_LABEL[d.areaCode] || d.areaCode)) + row('Purpose', h(d.purpose))
+    rows += row('Request', d.memberMode === 'append' ? 'Add people to an existing team' : 'New team') + row('Team', h(teamNameOf(d))) + row('Area', h(AREA_LABEL[d.areaCode] || d.areaCode)) + (d.memberMode === 'append' ? '' : row('Primary warehouse', h(platName(platformOf(d))))) + row('Purpose', h(d.purpose))
       + row('Data Leader', h(d.dataLeader)) + row('Data Owner', h(d.dataOwner)) + row('Architect', h(d.architect)) + row('Data Engineers', splitEmails(d.dataEngineers).map(h).join('<br>')) + row('Data Consumers', splitEmails(d.dataConsumers).map(h).join('<br>')) + row('Data Analysts', splitEmails(d.dataAnalysts).map(h).join('<br>'));
     return '<table class="summary">' + rows + '</table>';
   }
@@ -242,7 +291,7 @@
     box.hidden = !(errs.length || warns.length);
   }
   function start(k) {
-    kind = k; step = 0; data = { dataLayers: ['curated'], memberMode: 'new', sources: [] };
+    kind = k; step = 0; data = { dataLayers: ['curated'], memberMode: 'new', sources: [], targetPlatform: 'SNOWFLAKE' };
     try { const saved = JSON.parse(localStorage.getItem(draftKey()) || 'null'); if (saved && typeof saved === 'object' && confirm('Continue the request you started earlier?')) data = Object.assign(data, saved); } catch (e) { /* ignore */ }
     document.querySelectorAll('.card').forEach(x => x.removeAttribute('aria-busy'));
     $('#home').hidden = true; $('#done').hidden = true; $('#wizard').hidden = false;
@@ -251,6 +300,9 @@
   async function submit() {
     collect();
     const body = Object.assign({ kind, website: $('#website').value }, data);
+    const plat = kind === 'TEAM' ? (data.memberMode === 'append' ? teamPlatform(teamNameOf(data)) : platformOf(data)) : teamPlatform(data.teamName);
+    if (!isOpen(plat)) { showErrors([notOpenMsg(plat)], []); return; }
+    if (kind === 'TEAM' && data.memberMode !== 'append') body.targetPlatform = plat; else delete body.targetPlatform;
     if (kind === 'PRODUCT') body.sources = (data.sources || []).filter(s => s.system).map(s => ({ system: s.system, instance: s.instance, cdp: s.cdp }));
     $('#next').disabled = true; $('#next').textContent = 'Sending…';
     let res, json;
