@@ -3,6 +3,7 @@
 // 034: WEB_SUBMISSION + WEB_REVIEWERS / WEB_BASE_URL config (DEC-30).
 // 035: complete change log (DEC-31): SP_SYNC_CHANGE_LOG + task turn every activity into a CHANGE_REQUEST.
 // 036: primary warehouse per team (DEC-32): TEAM.TARGET_PLATFORM, REF_TARGET_PLATFORM, PLATFORM_ENVIRONMENT.
+// 037: global intake site platform contract (DEC-37): workflow IDs per platform, WEB_SUBMISSION.TARGET_PLATFORM.
 // 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
 // 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
 //   CORP_EHS_WH -> CORP_EHS_SND_WH, CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER,
@@ -662,7 +663,23 @@ add('036', 'dml', 'MERGE INTO ' + T + 'REF_CHANGE_ACTIVITY r USING (SELECT colum
   + act036.map(x => '(' + [x[0], x[1], x[2], x[3], x[4]].map(q).join(', ') + ', ' + (x[5] ? 'TRUE' : 'FALSE') + ', ' + q(x[6]) + ')').join(', ')
   + ') s ON r.EVENT_TYPE = s.E WHEN MATCHED THEN UPDATE SET r.ACTIVITY = s.A, r.CI_TYPE = s.C, r.CHANGE_TYPE = s.K, r.RISK = s.R, r.LOGGED_BY_WORKFLOW = s.W, r.DESCRIPTION = s.D WHEN NOT MATCHED THEN INSERT (EVENT_TYPE, ACTIVITY, CI_TYPE, CHANGE_TYPE, RISK, LOGGED_BY_WORKFLOW, DESCRIPTION) VALUES (s.E, s.A, s.C, s.K, s.R, s.W, s.D)');
 
+// ---- 037 global intake site: platform contract (DEC-37)
+// One site for every warehouse. Main stays platform-agnostic: each platform registers the n8n
+// workflows that preview names, set up a team and register a product. Snowflake's are main's own;
+// AWS and Databricks register theirs from their branches. A platform is offered for requests only
+// while IS_AVAILABLE is TRUE; its preview can be shown before that.
+for (const c of ['TEAM_WORKFLOW_ID', 'PRODUCT_WORKFLOW_ID', 'PREVIEW_WORKFLOW_ID']) add('037', 'ddl', 'ALTER TABLE ' + T + 'REF_TARGET_PLATFORM ADD COLUMN IF NOT EXISTS ' + c + ' VARCHAR(40)');
+const wf037 = [['SNOWFLAKE', '33KHOAd4LabyRGV4', 'fOP01ezdzo52p1vv', null, 'Team data and compute in the Minerva Snowflake account'],
+  ['AWS', null, null, 'Rs9JHxI1WHzCHOHX', 'Minerva lakehouse and compute AWS accounts (S3, Glue, Lake Formation, Athena)'],
+  ['DATABRICKS', null, null, '3lgxNtJtvVLiPSYH', 'Databricks on AWS with Unity Catalog, in the Minerva lakehouse and compute accounts']];
+const qn = v => v == null ? 'NULL' : q(v);
+add('037', 'dml', 'MERGE INTO ' + T + 'REF_TARGET_PLATFORM r USING (SELECT column1 AS P, column2 AS TW, column3 AS PW, column4 AS VW, column5 AS X FROM VALUES '
+  + wf037.map(x => '(' + [x[0], x[1], x[2], x[3], x[4]].map(qn).join(', ') + ')').join(', ')
+  + ') s ON r.PLATFORM = s.P WHEN MATCHED THEN UPDATE SET r.TEAM_WORKFLOW_ID = s.TW, r.PRODUCT_WORKFLOW_ID = s.PW, r.PREVIEW_WORKFLOW_ID = s.VW, r.DESCRIPTION = s.X');
+add('037', 'ddl', 'ALTER TABLE ' + T + "WEB_SUBMISSION ADD COLUMN IF NOT EXISTS TARGET_PLATFORM VARCHAR(20) DEFAULT 'SNOWFLAKE'");
+add('037', 'dml', 'UPDATE ' + T + "WEB_SUBMISSION SET TARGET_PLATFORM = 'SNOWFLAKE' WHERE TARGET_PLATFORM IS NULL");
+
 // 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
 // The generated .sql files keep every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034', '035'];
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034', '035', '036'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));
