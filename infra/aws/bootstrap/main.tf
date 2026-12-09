@@ -14,9 +14,9 @@ variable "region" {
 }
 
 variable "shared_services_id" {
-  description = "Set after org/ creates minerva-shared-services-001, then re-apply: lets the environment deployer use the state"
+  description = "minerva-shared-services-001 (from org/ outputs): lets the environment deployer use the state. Apply only after platform/ has created minerva-env-deployer."
   type        = string
-  default     = ""
+  default     = "284615794278"
 }
 
 provider "aws" {
