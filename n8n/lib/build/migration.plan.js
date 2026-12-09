@@ -2,6 +2,7 @@
 // 031: source catalog (REF_SOURCE_SYSTEM, from SOURCE_CATALOG), D-6 persona map.
 // 034: WEB_SUBMISSION + WEB_REVIEWERS / WEB_BASE_URL config (DEC-30).
 // 035: complete change log (DEC-31): SP_SYNC_CHANGE_LOG + task turn every activity into a CHANGE_REQUEST.
+// 036: primary warehouse per team (DEC-32): TEAM.TARGET_PLATFORM, REF_TARGET_PLATFORM, PLATFORM_ENVIRONMENT.
 // 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
 // 032: DEC-24 rename of the legacy CORP_EHS sandbox objects (decision C):
 //   CORP_EHS_WH -> CORP_EHS_SND_WH, CORP_EHS_READER -> CORP_EHS_SND_DATACONSUMER,
@@ -620,7 +621,40 @@ add('035', 'ddl', 'CREATE OR REPLACE VIEW ' + T + "V_CHANGE_LIST AS SELECT 'CHG'
 add('035', 'backfill', 'CALL ' + T + 'SP_SYNC_CHANGE_LOG()');
 
 // 031/032 were applied 2026-12-07 (executions 128 and 130; change a0058b40-52e4-4efa-a797-2342e638ac6c).
+// ---- 036 primary warehouse per team (DEC-32): TARGET_PLATFORM + PLATFORM_ENVIRONMENT
+// Snowflake stays the system of record for every platform. main's workflows act only on SNOWFLAKE
+// teams; AWS and Databricks teams are handled by their own workflows (branch platform/aws).
+add('036', 'ddl', 'ALTER TABLE ' + T + "TEAM ADD COLUMN IF NOT EXISTS TARGET_PLATFORM VARCHAR(20) DEFAULT 'SNOWFLAKE'");
+add('036', 'dml', 'UPDATE ' + T + "TEAM SET TARGET_PLATFORM = 'SNOWFLAKE' WHERE TARGET_PLATFORM IS NULL");
+add('036', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "REF_TARGET_PLATFORM (PLATFORM VARCHAR(20) NOT NULL PRIMARY KEY, DISPLAY_NAME VARCHAR(100) NOT NULL, IS_AVAILABLE BOOLEAN NOT NULL DEFAULT FALSE, SORT_ORDER NUMBER(3) NOT NULL, DESCRIPTION VARCHAR(500)) COMMENT = 'Primary warehouses a team can choose (DEC-32). IS_AVAILABLE controls what the intake site offers.'");
+const plats = [['SNOWFLAKE', 'Snowflake', true, 1, 'Team data and compute in the Minerva Snowflake account'],
+  ['AWS', 'AWS', false, 2, 'Minerva lakehouse and compute AWS accounts (S3, Glue, Lake Formation, Athena, SageMaker Unified Studio)'],
+  ['DATABRICKS', 'Databricks', false, 3, 'Databricks on AWS with Unity Catalog (coming soon)']];
+add('036', 'dml', 'MERGE INTO ' + T + 'REF_TARGET_PLATFORM r USING (SELECT column1 AS P, column2 AS D, column3 AS A, column4 AS O, column5 AS X FROM VALUES '
+  + plats.map(x => '(' + q(x[0]) + ', ' + q(x[1]) + ', ' + (x[2] ? 'TRUE' : 'FALSE') + ', ' + x[3] + ', ' + q(x[4]) + ')').join(', ')
+  + ') s ON r.PLATFORM = s.P WHEN MATCHED THEN UPDATE SET r.DISPLAY_NAME = s.D, r.SORT_ORDER = s.O, r.DESCRIPTION = s.X WHEN NOT MATCHED THEN INSERT (PLATFORM, DISPLAY_NAME, IS_AVAILABLE, SORT_ORDER, DESCRIPTION) VALUES (s.P, s.D, s.A, s.O, s.X)');
+add('036', 'ddl', 'CREATE TABLE IF NOT EXISTS ' + T + "PLATFORM_ENVIRONMENT (PLATFORM VARCHAR(20) NOT NULL, ENV_STAGE VARCHAR(10) NOT NULL, DATA_ENV VARCHAR(5) NOT NULL, PLAT_ENV VARCHAR(5) NOT NULL, STATUS VARCHAR(20) NOT NULL, DEPLOY_COMMIT_SHA VARCHAR(40), BUILD_ID VARCHAR(300), CHANGE_ID VARCHAR(36), DEPLOYED_AT TIMESTAMP_NTZ, UPDATED_AT TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(), NOTES VARCHAR(1000), PRIMARY KEY (PLATFORM, ENV_STAGE)) COMMENT = 'One row per platform and stage (DEC-33). STATUS: READY, NOT_DEPLOYED, DEPLOYING, FAILED, NOT_AVAILABLE. AWS UAT/PROD are built on the first promotion into them.'");
+const envs = [['SBX', 'snd', 'snd'], ['DEV', 'dev', 'dev'], ['UAT', 'qa', 'dev'], ['PROD', 'prd', 'prd']];
+const seed = [];
+for (const [stage, dataEnv, platEnv] of envs) {
+  seed.push(['SNOWFLAKE', stage, dataEnv, dataEnv, 'READY', 'Objects are created per team and product when they reach this stage']);
+  seed.push(['AWS', stage, dataEnv, platEnv, 'NOT_DEPLOYED', stage === 'UAT' || stage === 'PROD' ? 'Built by CodeBuild minerva-env-deploy on the first promotion into this stage' : 'Built at setup (infra/aws/envs/' + dataEnv + ')']);
+  seed.push(['DATABRICKS', stage, dataEnv, platEnv, 'NOT_AVAILABLE', 'Not built yet']);
+}
+// Insert only: statuses are owned by the deploy workflows after seeding.
+add('036', 'dml', 'MERGE INTO ' + T + 'PLATFORM_ENVIRONMENT r USING (SELECT column1 AS P, column2 AS S, column3 AS D, column4 AS E, column5 AS T, column6 AS N FROM VALUES '
+  + seed.map(x => '(' + x.map(q).join(', ') + ')').join(', ')
+  + ') s ON r.PLATFORM = s.P AND r.ENV_STAGE = s.S WHEN NOT MATCHED THEN INSERT (PLATFORM, ENV_STAGE, DATA_ENV, PLAT_ENV, STATUS, NOTES) VALUES (s.P, s.S, s.D, s.E, s.T, s.N)');
+// The change log (DEC-31) covers the new platform activities as soon as they are written.
+const act036 = [['TEAM_PLATFORM_SET', 'TEAM_UPDATE', 'TEAM', 'STANDARD', 'LOW', false, 'Team primary warehouse set'],
+  ['ENV_DEPLOYED', 'ENV_DEPLOY', 'PLATFORM', 'NORMAL', 'MEDIUM', true, 'Platform environment built'],
+  ['ENV_DEPLOY_FAILED', 'ENV_DEPLOY', 'PLATFORM', 'NORMAL', 'MEDIUM', true, 'Platform environment build failed'],
+  ['AWS_RESOURCE_CHANGED', 'AWS_CHANGE', 'PLATFORM', 'STANDARD', 'LOW', false, 'AWS resource changed (from CloudTrail)']];
+add('036', 'dml', 'MERGE INTO ' + T + 'REF_CHANGE_ACTIVITY r USING (SELECT column1 AS E, column2 AS A, column3 AS C, column4 AS K, column5 AS R, column6 AS W, column7 AS D FROM VALUES '
+  + act036.map(x => '(' + [x[0], x[1], x[2], x[3], x[4]].map(q).join(', ') + ', ' + (x[5] ? 'TRUE' : 'FALSE') + ', ' + q(x[6]) + ')').join(', ')
+  + ') s ON r.EVENT_TYPE = s.E WHEN MATCHED THEN UPDATE SET r.ACTIVITY = s.A, r.CI_TYPE = s.C, r.CHANGE_TYPE = s.K, r.RISK = s.R, r.LOGGED_BY_WORKFLOW = s.W, r.DESCRIPTION = s.D WHEN NOT MATCHED THEN INSERT (EVENT_TYPE, ACTIVITY, CI_TYPE, CHANGE_TYPE, RISK, LOGGED_BY_WORKFLOW, DESCRIPTION) VALUES (s.E, s.A, s.C, s.K, s.R, s.W, s.D)');
+
 // 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
 // The generated .sql files keep every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034'];
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034', '035'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));

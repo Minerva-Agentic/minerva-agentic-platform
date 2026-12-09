@@ -3,9 +3,9 @@
   "name": "Minerva – Environment Promoter",
   "description": "Promotes a team or data product to the next environment and records the timestamp and approver.",
   "active": true,
-  "activeVersionId": "d0dc58df-9c45-42d7-a02d-7fdddae0e218",
+  "activeVersionId": "57e8eefa-fa2d-4c79-95b6-c9481cb3858a",
   "isArchived": false,
-  "versionCounter": 5,
+  "versionCounter": 6,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -61,7 +61,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.ENV_STAGE AS TEAM_STAGE,\n       p.PRODUCT_ID, p.PRODUCT_NAME, p.DISPLAY_NAME, p.ENV_STAGE AS PRODUCT_STAGE, p.CLASSIFICATION, p.PROVISIONED_AT,\n       TO_JSON(p.RESOLVED_NAMES) AS RESOLVED_NAMES_JSON,\n       (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON,\n       (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('member', a.MEMBER_ROLE, 'tier', a.ACCESS_TIER))) FROM MINERVA_AGENTIC.TEAM_SETUP.REF_ROLE_ACCESS a) AS MAP_JSON\nFROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t\nLEFT JOIN MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p ON p.TEAM_ID = t.TEAM_ID AND p.PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'\nWHERE t.TEAM_ID = '{{ $json.objectType === 'TEAM' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'\n   OR t.TEAM_ID = (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}')"
+        "query": "SELECT t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.ENV_STAGE AS TEAM_STAGE,\n       p.PRODUCT_ID, p.PRODUCT_NAME, p.DISPLAY_NAME, p.ENV_STAGE AS PRODUCT_STAGE, p.CLASSIFICATION, p.PROVISIONED_AT,\n       TO_JSON(p.RESOLVED_NAMES) AS RESOLVED_NAMES_JSON,\n       (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('email', m.EMAIL, 'role', m.ROLE))) FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM_MEMBER m WHERE m.IS_ACTIVE AND m.TEAM_ID = t.TEAM_ID) AS MEMBERS_JSON,\n       (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('member', a.MEMBER_ROLE, 'tier', a.ACCESS_TIER))) FROM MINERVA_AGENTIC.TEAM_SETUP.REF_ROLE_ACCESS a) AS MAP_JSON\nFROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t\nLEFT JOIN MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p ON p.TEAM_ID = t.TEAM_ID AND p.PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'\nWHERE COALESCE(t.TARGET_PLATFORM, 'SNOWFLAKE') = 'SNOWFLAKE'  -- DEC-32: Snowflake teams only\n  AND (t.TEAM_ID = '{{ $json.objectType === 'TEAM' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'\n   OR t.TEAM_ID = (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'))"
       },
       "credentials": {
         "snowflake": {

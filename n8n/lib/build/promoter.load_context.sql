@@ -5,5 +5,6 @@ SELECT t.TEAM_ID, t.TEAM_NAME, t.AREA_CODE, t.ENV_STAGE AS TEAM_STAGE,
        (SELECT TO_JSON(ARRAY_AGG(OBJECT_CONSTRUCT('member', a.MEMBER_ROLE, 'tier', a.ACCESS_TIER))) FROM MINERVA_AGENTIC.TEAM_SETUP.REF_ROLE_ACCESS a) AS MAP_JSON
 FROM MINERVA_AGENTIC.TEAM_SETUP.TEAM t
 LEFT JOIN MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT p ON p.TEAM_ID = t.TEAM_ID AND p.PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'
-WHERE t.TEAM_ID = '{{ $json.objectType === 'TEAM' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'
-   OR t.TEAM_ID = (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}')
+WHERE COALESCE(t.TARGET_PLATFORM, 'SNOWFLAKE') = 'SNOWFLAKE'  -- DEC-32: Snowflake teams only
+  AND (t.TEAM_ID = '{{ $json.objectType === 'TEAM' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'
+   OR t.TEAM_ID = (SELECT TEAM_ID FROM MINERVA_AGENTIC.TEAM_SETUP.DATA_PRODUCT WHERE PRODUCT_ID = '{{ $json.objectType === 'PRODUCT' ? String($json.objectId).replace(/[^A-Za-z0-9-]/g, '') : 'NONE' }}'))
