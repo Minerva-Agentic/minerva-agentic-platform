@@ -1,7 +1,7 @@
 // Run: node --test n8n/lib/platform_records.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readContractInput, planTeam, planProduct, queueOperations, logGroupGrants, contractResult, platformContextSql } = require('./platform_records.js');
+const { readContractInput, planTeam, planProduct, queueOperations, logGroupGrants, contractResult, platformContextSql, runnerLoadSql, recordOperationResults } = require('./platform_records.js');
 
 const teamPayload = { area: 'Corporate Functions', subgroup: 'Zz Probe', purpose: 'Test', memberMode: 'replace', dataLeader: 'ann_lee@cargill.com', dataOwner: 'bo_kim@cargill.com', architect: 'cy_ng@cargill.com', dataEngineers: 'di_ox@cargill.com', dataConsumers: '', dataAnalysts: '' };
 const inp = (kind, payload, extra) => readContractInput(Object.assign({ submissionId: 'sub-1', kind, teamName: 'CORP_ZZ_PROBE', targetPlatform: 'AWS', payload: JSON.stringify(payload), naming: '{}', reviewer: 'Rev_Iewer@cargill.com' }, extra || {}));
@@ -59,4 +59,20 @@ test('operations queue and grant log refuse Proc identities for people', () => {
 
 test('context SQL strips unsafe characters from the team name', () => {
   assert.doesNotMatch(platformContextSql("X'; DROP TABLE T; --"), /DROP TABLE T;/);
+});
+
+test('runner runs only READY stages, approved products, and when enabled', () => {
+  const q = runnerLoadSql('AWS');
+  assert.match(q, /e.STATUS = 'READY'/);
+  assert.match(q, /APPROVAL_STATUS IN \('AUTO_APPROVED', 'APPROVED'\)/);
+  assert.match(q, /AWS_RUNNER_ENABLED/);
+});
+
+test('runner records success, failure and Proc grants, and refuses grants to people', () => {
+  const ops = [{ OP_ID: 'o1', TEAM_ID: 't1', REQUEST_ID: 'r1', ENV_STAGE: 'SBX', ACTION: 'create_team_env', TARGET: 'wg' }, { OP_ID: 'o2', TEAM_ID: 't1', REQUEST_ID: 'r1', ENV_STAGE: 'SBX', ACTION: 'create_product_env', TARGET: 'db' }];
+  const r = recordOperationResults('AWS', ops, [{ result: { ok: true, changed: ['wg'], grants: [{ principal: 'corp_snd_procdataengineer', resource: 'db', permissions: ['ALL'] }] } }, { error: { message: 'boom' } }]);
+  assert.deepEqual(r.summary.map(s => s.ok), [true, false]);
+  assert.ok(r.sql.some(s => /ACCESS_GRANT_LOG/.test(s) && /'GRANTED', 'AWS'/.test(s)));
+  assert.ok(r.sql.some(s => /PLATFORM_OP_FAILED/.test(s) && /boom/.test(s)));
+  assert.throws(() => recordOperationResults('AWS', ops.slice(0, 1), [{ ok: true, grants: [{ principal: 'ann_lee@cargill.com', resource: 'db' }] }]), /non-Proc/);
 });
