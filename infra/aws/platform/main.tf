@@ -53,6 +53,10 @@ output "alerts_topic_arn" {
   value = module.platform.alerts_topic_arn
 }
 
+output "provisioner_function_arn" {
+  value = module.platform.provisioner_function_arn
+}
+
 output "github_connection_status" {
   value = module.platform.github_connection_status
 }

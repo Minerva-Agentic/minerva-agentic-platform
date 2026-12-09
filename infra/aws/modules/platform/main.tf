@@ -211,6 +211,82 @@ resource "aws_codebuild_project" "env_deploy" {
   }
 }
 
+# ---------------------------------------------------------------- provisioner (phase 5, DEC-38)
+# Runs one queued PLATFORM_OPERATION at a time for the n8n "Minerva – AWS Operation Runner".
+# It works in the workload accounts only through their minerva-provisioner-exec role, which trusts
+# exactly this role (workload-baseline). Code: provisioner/handler.py.
+data "archive_file" "provisioner" {
+  type        = "zip"
+  source_file = "${path.module}/provisioner/handler.py"
+  output_path = "${path.module}/.build/provisioner.zip"
+}
+
+resource "aws_iam_role" "provisioner" {
+  name = "minerva-provisioner"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { Service = "lambda.amazonaws.com" }, Action = "sts:AssumeRole" }]
+  })
+}
+
+resource "aws_iam_role_policy" "provisioner" {
+  name = "assume-workload-exec"
+  role = aws_iam_role.provisioner.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Action    = "sts:AssumeRole"
+        Resource  = "arn:aws:iam::*:role/minerva-provisioner-exec"
+        Condition = { StringEquals = { "aws:ResourceOrgID" = var.organization_id } }
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.provisioner.arn}:*"
+      },
+    ]
+  })
+}
+
+resource "aws_cloudwatch_log_group" "provisioner" {
+  name              = "/aws/lambda/minerva-provisioner"
+  retention_in_days = 365
+}
+
+resource "aws_lambda_function" "provisioner" {
+  function_name    = "minerva-provisioner"
+  role             = aws_iam_role.provisioner.arn
+  runtime          = "python3.13"
+  handler          = "handler.handler"
+  filename         = data.archive_file.provisioner.output_path
+  source_code_hash = data.archive_file.provisioner.output_base64sha256
+  timeout          = 300
+  memory_size      = 256
+  depends_on       = [aws_cloudwatch_log_group.provisioner]
+}
+
+# n8n Cloud calls the provisioner with this user's access key (n8n credential type "AWS (IAM)").
+# It may only invoke the provisioner. Create its access key by hand in the console and paste it
+# straight into n8n; never into git, chat or Terraform state.
+resource "aws_iam_user" "n8n_invoker" {
+  name = "minerva-n8n-aws-invoker"
+}
+
+resource "aws_iam_user_policy" "n8n_invoker" {
+  name = "invoke-provisioner"
+  user = aws_iam_user.n8n_invoker.name
+  policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.provisioner.arn }]
+  })
+}
+
+output "provisioner_function_arn" {
+  value = aws_lambda_function.provisioner.arn
+}
+
 output "env_deployer_role_arn" {
   value = aws_iam_role.env_deployer.arn
 }
