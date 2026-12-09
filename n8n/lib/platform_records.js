@@ -203,7 +203,7 @@ function runnerClaimSql(opIds) {
 // Runner: record what the platform executor returned for each operation.
 // res: { ok, changed: [..], grants: [{principal, resource, permissions, kind}], error } or an n8n error item.
 // Writes PLATFORM_OPERATION, an AUDIT_EVENT per operation (DEC-31 turns it into a change record)
-// and ACCESS_GRANT_LOG for every grant the platform made (Proc identities only; people are Okta groups).
+// and ACCESS_GRANT_LOG for every grant the platform made (to Proc identities or persona groups, never people).
 function recordOperationResults(platform, ops, results) {
   const sql = [], summary = [];
   ops.forEach((op, i) => {
@@ -218,9 +218,10 @@ function recordOperationResults(platform, ops, results) {
     sql.push('INSERT INTO ' + PR_T + "AUDIT_EVENT (TEAM_ID, REQUEST_ID, EVENT_TYPE, ACTOR, DETAILS, SOURCE) SELECT '" + prEsc(op.TEAM_ID) + "', '" + prEsc(op.REQUEST_ID) + "', '" + (ok ? 'PLATFORM_OP_APPLIED' : 'PLATFORM_OP_FAILED') + "', '" + prEsc(platform.toLowerCase() + '-runner') + "', "
       + prJson({ platform, opId: op.OP_ID, stage: op.ENV_STAGE, action: op.ACTION, target: op.TARGET, productId: op.PRODUCT_ID || null, changed: outcome.changed, error: outcome.error }) + ", 'WORKFLOW'");
     for (const g of outcome.grants) {
-      if (!/proc/i.test(String(g.principal || ''))) throw new Error('Executor reported a grant to a non-Proc principal: ' + g.principal);
+      // Grants go to Proc identities or persona groups; a person is only ever a member of an Okta group.
+      if (!g.principal || /@/.test(String(g.principal))) throw new Error('Executor reported a grant to a person: ' + g.principal);
       sql.push('INSERT INTO ' + PR_T + "ACCESS_GRANT_LOG (MEMBER_EMAIL, SNOWFLAKE_ROLE, TEAM_ID, ENV, ACCESS_LEVEL, JUSTIFICATION, APPROVED_BY, APPROVAL_SOURCE, STATUS, PLATFORM) SELECT '"
-        + [g.principal, g.resource, op.TEAM_ID, op.ENV_STAGE, (g.permissions || []).join(',').slice(0, 50), 'Proc identity grant by the ' + platform + ' provisioner (' + op.ACTION + ')', op.REQUESTED_BY || 'web-intake', 'WEB_REVIEW', 'GRANTED', platform].map(prEsc).join("', '") + "'");
+        + [g.principal, g.resource, op.TEAM_ID, op.ENV_STAGE, (g.permissions || []).join(',').slice(0, 50), (/proc/i.test(g.principal) ? 'Proc identity' : 'Persona group') + ' grant by the ' + platform + ' provisioner (' + op.ACTION + ')', op.REQUESTED_BY || 'web-intake', 'WEB_REVIEW', 'GRANTED', platform].map(prEsc).join("', '") + "'");
     }
     summary.push({ opId: op.OP_ID, action: op.ACTION, target: op.TARGET, ok, error: outcome.error });
   });

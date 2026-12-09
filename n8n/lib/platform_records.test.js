@@ -74,5 +74,6 @@ test('runner records success, failure and Proc grants, and refuses grants to peo
   assert.deepEqual(r.summary.map(s => s.ok), [true, false]);
   assert.ok(r.sql.some(s => /ACCESS_GRANT_LOG/.test(s) && /'GRANTED', 'AWS'/.test(s)));
   assert.ok(r.sql.some(s => /PLATFORM_OP_FAILED/.test(s) && /boom/.test(s)));
-  assert.throws(() => recordOperationResults('AWS', ops.slice(0, 1), [{ ok: true, grants: [{ principal: 'ann_lee@cargill.com', resource: 'db' }] }]), /non-Proc/);
+  assert.throws(() => recordOperationResults('AWS', ops.slice(0, 1), [{ ok: true, grants: [{ principal: 'ann_lee@cargill.com', resource: 'db' }] }]), /to a person/);
+  assert.match(recordOperationResults('DATABRICKS', ops.slice(0, 1), [{ ok: true, grants: [{ principal: 'CORP_ZZ_DEV_DATACONSUMER', resource: 'c.s', permissions: ['SELECT'] }] }]).sql.join(' '), /Persona group grant/);
 });
