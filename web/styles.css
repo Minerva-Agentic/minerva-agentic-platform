@@ -301,8 +301,6 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--b
   transition: border-color .15s, background .15s;
 }
 .choices label:hover { border-color: var(--n-500); }
-.choices label.disabled { opacity: .55; cursor: not-allowed; }
-.choices label.disabled:hover { border-color: inherit; }
 .choices label:has(input:checked) { border-color: var(--brand-600); background: var(--brand-100); }
 .choices label:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--brand-ring); }
 .choices input { margin: 4px 0 0; flex: 0 0 auto; accent-color: var(--brand-600); }
