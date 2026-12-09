@@ -40,6 +40,7 @@
 | OC-24 | Product workspace built automatically at registration: one database per product, lakehouse/compute as `LH_`/`CMP_` schemas separated by Proc ownership | Separate requests to provision lakehouse and compute accounts and Glue databases | Built (DEC-25) | 2026-12-07 |
 | OC-25 | Owning-entity list maintained by the agent: every team becomes a subgroup entry automatically; stewards add functions | A curated abbreviations list maintained by hand | Built (DEC-28) | 2026-12-07 |
 | OC-26 | Public step-by-step intake site; requests wait for one reviewer, then the agent provisions | Chat or form intake straight into provisioning; ticket queues for new teams | Built (DEC-30) | 2026-12-07 |
+| OC-28 | Databricks teams get workspaces, catalogs, storage and grants built by the agent; UAT/PROD workspaces built on first promotion | Platform team builds workspaces, metastores and storage by ticket before any product needs them | Designed (branch `platform/databricks`) | 2026-12-09 |
 
 Entries OC-18 to OC-22 come from the data product registration design (`product-intake-design.md`, `intake-optimization-pass2.md`). OC-19 to OC-22 are the agentic-unique core; OC-18 is a convenience layer. All open decisions were resolved to their defaults on 2026-12-07; "Decided" statuses mean approved to build, not yet built.
 
@@ -183,3 +184,9 @@ Entries OC-18 to OC-22 come from the data product registration design (`product-
 - **Human-first:** a person raises a ticket or fills a long form; an administrator keys the team or product into each system.
 - **Agentic-first:** anyone can open the intake site (no sign-in) and answer short questions one at a time, with the Snowflake names previewed live. One reviewer approves from an emailed link; the platform then creates the team or product in the sandbox exactly as the Orchestrator would, and emails the submitter.
 - **Control:** nothing is created until a reviewer in `WEB_REVIEWERS` approves; the AI check (duplicates, classification, canonical name) is advisory and stored with the request; every request keeps payload, naming, AI findings, decision, worker result, IP and user agent in `WEB_SUBMISSION`; WAF rate limits and a bot trap limit abuse; trial mode routes all emails to the trial address.
+
+### OC-28 Databricks built by the agent, stages on first promotion
+- **Human-first:** a platform team creates workspaces, the metastore, storage credentials and buckets by request, then hands them to data teams.
+- **Agentic-first:** choosing Databricks at intake gives the team workspaces, catalogs, storage and grants generated from the registration record (`naming_dbx.js`); UAT and PROD are deployed by CodeBuild on the first promotion. Buckets carry a `dbx` marker so Databricks and AWS teams of the same owning entity never collide.
+- **Control:** Snowflake records every action and loads the Databricks audit log; Proc identities are service principals no person can use; PROD has no human write grants; deployments need a Snowflake change ID.
+

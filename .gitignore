@@ -8,3 +8,16 @@ node_modules/
 
 # Env template is tracked on purpose (CLAUDE.md); this line only matters if it is ever untracked.
 .env.example
+
+# Terraform (infra/databricks)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+outputs.json
+crash.log
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl.bak

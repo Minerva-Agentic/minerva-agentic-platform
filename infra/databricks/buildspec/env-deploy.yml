@@ -1,0 +1,51 @@
+# CodeBuild: minerva-dbx-env-deploy (DEC-33, DEC-36).
+# Started only by the n8n Databricks provisioner, with:
+#   MINERVA_ENV       snd | dev | qa | prd
+#   TF_VAR_change_id  Snowflake CHANGE_REQUEST.CHANGE_ID for this deployment
+#   sourceVersion     the commit SHA recorded in Snowflake PLATFORM_ENVIRONMENT
+version: 0.2
+
+env:
+  secrets-manager:
+    DATABRICKS_ACCOUNT_ID: minerva/databricks/terraform:account_id
+    DATABRICKS_CLIENT_ID: minerva/databricks/terraform:client_id
+    DATABRICKS_CLIENT_SECRET: minerva/databricks/terraform:client_secret
+    TF_VAR_deployer_principal_id: minerva/databricks/terraform:principal_id
+    TF_VAR_deployer_application_id: minerva/databricks/terraform:application_id
+
+phases:
+  install:
+    commands:
+      - curl -fsSLo /tmp/tf.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+      - curl -fsSLo /tmp/SHA256SUMS "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS"
+      - cd /tmp && cp tf.zip "terraform_${TF_VERSION}_linux_amd64.zip" && grep " terraform_${TF_VERSION}_linux_amd64.zip$" SHA256SUMS > want.sum && sha256sum -c want.sum
+      - unzip -o -q /tmp/tf.zip -d /usr/local/bin && terraform version
+  pre_build:
+    commands:
+      - case "${MINERVA_ENV:-}" in snd|dev|qa|prd) ;; *) echo "MINERVA_ENV must be snd, dev, qa or prd"; exit 1;; esac
+      - test -n "${TF_VAR_change_id:-}" || { echo "TF_VAR_change_id is required"; exit 1; }
+      - export TF_VAR_databricks_account_id="${DATABRICKS_ACCOUNT_ID}"
+      # Only commits on the Databricks branch may be deployed (the branch never merges into main).
+      - cd "${CODEBUILD_SRC_DIR}"
+      - git fetch --quiet origin "${DEPLOY_BRANCH}"
+      - git merge-base --is-ancestor "${CODEBUILD_RESOLVED_SOURCE_VERSION}" FETCH_HEAD || { echo "commit is not on ${DEPLOY_BRANCH}"; exit 1; }
+      - cd "${CODEBUILD_SRC_DIR}/infra/databricks/envs/${MINERVA_ENV}"
+      - terraform init -input=false -no-color
+  build:
+    commands:
+      - cd "${CODEBUILD_SRC_DIR}/infra/databricks/envs/${MINERVA_ENV}"
+      - export TF_VAR_databricks_account_id="${DATABRICKS_ACCOUNT_ID}" TF_VAR_commit_sha="${CODEBUILD_RESOLVED_SOURCE_VERSION}"
+      - terraform plan -input=false -no-color -out=tfplan
+      - terraform show -no-color tfplan > plan.txt
+      - terraform apply -input=false -no-color tfplan
+  post_build:
+    commands:
+      - cd "${CODEBUILD_SRC_DIR}/infra/databricks/envs/${MINERVA_ENV}"
+      - if [ "${CODEBUILD_BUILD_SUCCEEDING}" = "1" ]; then terraform output -json > outputs.json; else echo '{}' > outputs.json; fi
+      - mkdir -p "${CODEBUILD_SRC_DIR}/deploy-out" && cp plan.txt outputs.json "${CODEBUILD_SRC_DIR}/deploy-out/" 2>/dev/null || true
+
+artifacts:
+  base-directory: deploy-out
+  files:
+    - plan.txt
+    - outputs.json
