@@ -66,6 +66,9 @@ test('runner runs only READY stages, approved products, and when enabled', () =>
   assert.match(q, /e.STATUS = 'READY'/);
   assert.match(q, /APPROVAL_STATUS IN \('AUTO_APPROVED', 'APPROVED'\)/);
   assert.match(q, /AWS_RUNNER_ENABLED/);
+  assert.doesNotMatch(q, /ENV_STAGE IN/);
+  assert.match(runnerLoadSql('DATABRICKS', 5, ['SBX']), /o.ENV_STAGE IN \('SBX'\)/);
+  assert.match(q, /STARTSWITH\(c.CONFIG_KEY, 'AWS_'\)/);
 });
 
 test('runner records success, failure and Proc grants, and refuses grants to people', () => {
