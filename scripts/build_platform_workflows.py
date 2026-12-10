@@ -46,7 +46,7 @@ run_nodes = [
     js("Claim", code(pfx + '.runner_claim.js'), [660, 300]),
     sf("Claim Operations", [880, 300]),
     js("Executor Payloads", code('platform.runner_payloads.js'), [1100, 300]),
-    node("Invoke Provisioner", "n8n-nodes-base.awsLambda", 1.1, {"authentication": "iam", "operation": "invoke", "function": fn_arn, "qualifier": "$LATEST", "invocationType": "RequestResponse", "payload": "={{ JSON.stringify($json.payload) }}"}, [1320, 300], onError="continueRegularOutput"),
+    node("Invoke Provisioner", "n8n-nodes-base.awsLambda", 1.1, {"authentication": "iam", "operation": "invoke", "function": fn_arn, "qualifier": "$LATEST", "invocationType": "RequestResponse", "payload": "={{ JSON.stringify($json.payload) }}"}, [1320, 300], onError="continueRegularOutput", credentials={"aws": {"id": "gkEOKErPQBVBIVZ4", "name": "AWS (IAM) account"}}),
     js("Record Results", code(pfx + '.runner_record.js'), [1540, 300]),
     sf("Apply Results", [1760, 300]),
 ]
