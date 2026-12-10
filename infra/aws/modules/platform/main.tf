@@ -267,20 +267,14 @@ resource "aws_lambda_function" "provisioner" {
   depends_on       = [aws_cloudwatch_log_group.provisioner]
 }
 
-# n8n Cloud calls the provisioner with this user's access key (n8n credential type "AWS (IAM)").
-# It may only invoke the provisioner. Create its access key by hand in the console and paste it
-# straight into n8n; never into git, chat or Terraform state.
-resource "aws_iam_user" "n8n_invoker" {
-  name = "minerva-n8n-aws-invoker"
-}
-
-resource "aws_iam_user_policy" "n8n_invoker" {
-  name = "invoke-provisioner"
-  user = aws_iam_user.n8n_invoker.name
-  policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "lambda:InvokeFunction", Resource = aws_lambda_function.provisioner.arn }]
-  })
+# n8n Cloud invokes the provisioner as the invoke-only IAM user "n8n" in the management account
+# (n8n credential "AWS (IAM) account", policy "n8n": lambda:InvokeFunction on the two provisioners).
+# The call is cross-account, so the function must allow that user too. One user serves AWS and Databricks.
+resource "aws_lambda_permission" "n8n_invoke" {
+  statement_id  = "n8n-invoke"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.provisioner.function_name
+  principal     = "arn:aws:iam::573509103721:user/n8n"
 }
 
 output "provisioner_function_arn" {

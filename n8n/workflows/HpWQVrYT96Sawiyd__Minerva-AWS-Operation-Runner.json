@@ -5,7 +5,7 @@
   "active": false,
   "activeVersionId": null,
   "isArchived": false,
-  "versionCounter": 2,
+  "versionCounter": 3,
   "sourceWorkflowId": null,
   "triggerCount": 0,
   "nodes": [
@@ -136,6 +136,12 @@
         "qualifier": "$LATEST",
         "invocationType": "RequestResponse",
         "payload": "={{ JSON.stringify($json.payload) }}"
+      },
+      "credentials": {
+        "aws": {
+          "id": "gkEOKErPQBVBIVZ4",
+          "name": "AWS (IAM) account"
+        }
       }
     },
     {
