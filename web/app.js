@@ -137,11 +137,13 @@
   const platInfo = code => platforms().find(p => p.code === code) || { code, name: code, available: code === 'SNOWFLAKE', preview: code === 'SNOWFLAKE' };
   const platName = code => platInfo(code).name || code;
   const isOpen = code => !!platInfo(code).available;
+  const isBuilt = code => code === 'SNOWFLAKE' || platInfo(code).sandboxReady !== false;
   const platformOptions = () => platforms().map(p => ({ value: p.code, label: p.name, disabled: !p.available && !p.preview,
-    help: p.available ? 'available now' : p.preview ? 'preview: see its names; requests open when it goes live' : 'coming soon' }));
+    help: p.available ? (isBuilt(p.code) ? 'available now' : 'open for requests; its sandbox is still being set up') : p.preview ? 'preview: see its names; requests open when it goes live' : 'coming soon' }));
   const platformOf = d => (d.targetPlatform || 'SNOWFLAKE').toUpperCase();
   const teamPlatform = name => { const t = teamByName(name); return t && t.targetPlatform ? String(t.targetPlatform).toUpperCase() : 'SNOWFLAKE'; };
   const notOpenMsg = code => platName(code) + ' is not open for requests yet. You can preview its names; to send the request now, choose an open warehouse. The warehouse cannot be changed after the team is set up.';
+  const notBuiltMsg = code => platName(code) + '\'s sandbox is still being set up. You can send the request now: once it is approved, the team is recorded and its sandbox objects are queued, then built as soon as the sandbox is live.';
   // Server-side previews, cached by request and refreshed when the answer arrives.
   const remote = { cache: new Map(), want: '', timer: null };
   function remotePreview(body) {
@@ -227,7 +229,7 @@
     { title: 'Primary warehouse', intro: 'Where the team\'s data products are built. Every warehouse has the same sandbox, DEV, UAT and PROD stages, and all approvals and logs stay in one place. This is chosen once and cannot be changed after setup.', when: d => d.memberMode !== 'append', fields: [
         { name: 'targetPlatform', label: 'Primary warehouse', type: 'radio', required: true, options: platformOptions } ],
       preview: teamPreviewHtml,
-      validate: d => { if (!d.targetPlatform) return { errs: ['Choose a primary warehouse.'], warns: [] }; const p = platformOf(d); return { errs: [], warns: isOpen(p) ? [] : [notOpenMsg(p)] }; } },
+      validate: d => { if (!d.targetPlatform) return { errs: ['Choose a primary warehouse.'], warns: [] }; const p = platformOf(d); return { errs: [], warns: !isOpen(p) ? [notOpenMsg(p)] : isBuilt(p) ? [] : [notBuiltMsg(p)] }; } },
     { title: 'Purpose', intro: 'What the team is for, in a sentence or two.', when: d => d.memberMode !== 'append', fields: [{ name: 'purpose', label: 'Team purpose', type: 'textarea', required: true }],
       validate: d => ({ errs: d.purpose ? [] : ['Purpose is required for a new team.'], warns: [] }) },
     { title: 'Leaders', intro: d => d.memberMode === 'append' ? 'Only fill in a role to replace who holds it.' : 'One person each. The Data Owner approves classifications; the Data Leader confirms registrations.', fields: [
