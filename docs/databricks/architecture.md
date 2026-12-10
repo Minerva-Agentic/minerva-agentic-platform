@@ -77,6 +77,32 @@ Serverless workspaces have no fixed cost (no NAT gateway or VPC). Money is spent
 2. **Databricks audit log:** account log delivery writes JSON to `s3://shr-minerva-dbx-audit-284615794278/audit/`. Snowflake reads it through a storage integration and external stage, and a scheduled task loads it into a platform audit table that `SP_SYNC_CHANGE_LOG` (DEC-31) reads, so changes made outside Minerva workflows still show up. The storage integration needs ACCOUNTADMIN once (manual step).
 3. **Drift check (phase 8):** a nightly workflow compares grants and owners in Unity Catalog with `ACCESS_GRANT_LOG` and reports differences.
 
+## 8a. Sandbox on Databricks Free Edition (DEC-39, temporary)
+
+Until the full Databricks-on-AWS account arrives, the Databricks sandbox (SBX) is a Free Edition workspace:
+
+| Full design (SBX) | Free Edition stand-in |
+|---|---|
+| `minerva-snd-lakehouse-001` and `minerva-snd-compute-001` | one workspace for both |
+| Catalogs on owning-entity S3 buckets (external locations) | Databricks-managed storage |
+| Catalog bound to the compute workspace | no bindings (one workspace) |
+| Proc service principals own the objects | the Minerva automation service principal owns them; no person owns anything |
+| One serverless SQL warehouse per team | one shared warehouse |
+| `lh_snd` built by Terraform | `lh_snd` created on first use |
+
+Flow:
+1. The **Databricks SBX Runner (Free Edition)** (`Rgb3PiEvlStAGzdx`) takes SBX operations only.
+2. `n8n/lib/dbx_free.js` turns each one into SQL that Free Edition can run.
+3. The SQL runs through the Statement Execution API, one statement at a time. Tag failures don't fail an operation; any other failure does.
+4. Every step it leaves out is listed in the operation's result in Snowflake.
+
+DEV, UAT and PROD wait for the full account; the Lambda runner takes only those stages.
+
+**To switch to the full account:**
+1. Rebuild SBX there.
+2. Put `'SBX'` back in `dbx.runner_query.js`.
+3. Retire the Free Edition runner.
+
 ## 9. Platform contract with the global intake site
 
 Main stays platform-agnostic. `REF_TARGET_PLATFORM` (main, migration 036) lists the warehouses; the intake site shows them, and approval hands the request to the workflow registered for the chosen platform. For Databricks that is a set of n8n workflows built from this branch:

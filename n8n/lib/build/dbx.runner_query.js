@@ -1,5 +1,7 @@
 // Minerva – Databricks Operation Runner › Build Query (branch platform/databricks, DEC-38).
 // Queued Databricks operations that may run now: stage READY, product approved, DATABRICKS_RUNNER_ENABLED = 'true'.
+// While Databricks Free Edition stands in for the sandbox (DEC-39), SBX belongs to the Free Edition runner
+// (Rgb3PiEvlStAGzdx); put 'SBX' back here when the full account takes the sandbox over.
 // ---- begin n8n/lib/naming.js ----
 // Minerva naming for Snowflake (DEC-24, DEC-25). See docs/naming-conventions.md.
 //
@@ -662,13 +664,17 @@ function logGroupGrants(platform, grants, ref) {
 }
 
 // Runner: which queued operations may run now. Only when the stage is READY, the product (if any)
-// is approved, and MINERVA_CONFIG <PLATFORM>_RUNNER_ENABLED = 'true' (fails closed).
-function runnerLoadSql(platform, limit) {
+// is approved, and MINERVA_CONFIG <PLATFORM>_RUNNER_ENABLED = 'true' (fails closed). stages limits a
+// runner to some stages (e.g. a sandbox-only executor). PLATFORM_CONFIG carries every MINERVA_CONFIG
+// value whose key starts with <PLATFORM>_ (not secrets: warehouse IDs, hosts), for the executor step.
+function runnerLoadSql(platform, limit, stages) {
   const P = "'" + prEsc(platform) + "'";
-  return 'SELECT o.OP_ID, o.PLATFORM, o.ENV_STAGE, o.ACTION, o.TARGET, TO_JSON(o.SPEC) AS SPEC, o.TEAM_ID, o.PRODUCT_ID, o.REQUEST_ID, o.SUBMISSION_ID, o.REQUESTED_BY FROM ' + PR_T + 'PLATFORM_OPERATION o'
+  const st = (stages || []).length ? ' AND o.ENV_STAGE IN (' + stages.map(x => "'" + prEsc(x) + "'").join(', ') + ')' : '';
+  return 'SELECT o.OP_ID, o.PLATFORM, o.ENV_STAGE, o.ACTION, o.TARGET, TO_JSON(o.SPEC) AS SPEC, o.TEAM_ID, o.PRODUCT_ID, o.REQUEST_ID, o.SUBMISSION_ID, o.REQUESTED_BY, '
+    + '(SELECT TO_JSON(OBJECT_AGG(c.CONFIG_KEY, TO_VARIANT(c.CONFIG_VALUE))) FROM ' + PR_T + "MINERVA_CONFIG c WHERE STARTSWITH(c.CONFIG_KEY, '" + prEsc(platform) + "_')) AS PLATFORM_CONFIG FROM " + PR_T + 'PLATFORM_OPERATION o'
     + ' JOIN ' + PR_T + "PLATFORM_ENVIRONMENT e ON e.PLATFORM = o.PLATFORM AND e.ENV_STAGE = o.ENV_STAGE AND e.STATUS = 'READY'"
     + ' LEFT JOIN ' + PR_T + 'DATA_PRODUCT p ON p.PRODUCT_ID = o.PRODUCT_ID'
-    + ' WHERE o.PLATFORM = ' + P + " AND o.STATUS = 'QUEUED' AND (o.PRODUCT_ID IS NULL OR p.APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED'))"
+    + ' WHERE o.PLATFORM = ' + P + " AND o.STATUS = 'QUEUED'" + st + " AND (o.PRODUCT_ID IS NULL OR p.APPROVAL_STATUS IN ('AUTO_APPROVED', 'APPROVED'))"
     + ' AND EXISTS (SELECT 1 FROM ' + PR_T + "MINERVA_CONFIG c WHERE c.CONFIG_KEY = '" + prEsc(platform) + "_RUNNER_ENABLED' AND LOWER(c.CONFIG_VALUE) = 'true')"
     + ' ORDER BY o.CREATED_AT, o.OP_SEQ LIMIT ' + (Number(limit) || 10);
 }
@@ -720,4 +726,4 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 // ---- end n8n/lib/platform_records.js ----
 
-return [{ json: { sql: runnerLoadSql('DATABRICKS', 10) } }];
+return [{ json: { sql: runnerLoadSql('DATABRICKS', 10, ['DEV', 'UAT', 'PROD']) } }];
