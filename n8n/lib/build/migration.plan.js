@@ -3,6 +3,7 @@
 // 034: WEB_SUBMISSION + WEB_REVIEWERS / WEB_BASE_URL config (DEC-30).
 // 035: complete change log (DEC-31): SP_SYNC_CHANGE_LOG + task turn every activity into a CHANGE_REQUEST.
 // 036: primary warehouse per team (DEC-32): TEAM.TARGET_PLATFORM, REF_TARGET_PLATFORM, PLATFORM_ENVIRONMENT.
+// 039: Databricks opened for requests (DEC-40): REF_TARGET_PLATFORM.IS_AVAILABLE; work queues until its sandbox is READY.
 // 038: platform operations queue (DEC-38): PLATFORM_OPERATION, ACCESS_GRANT_LOG.PLATFORM, provisioner workflow IDs.
 // 037: global intake site platform contract (DEC-37): workflow IDs per platform, WEB_SUBMISSION.TARGET_PLATFORM.
 // 033: owning-entity list (DEC-28): REF_OWNING_ENTITY + V_OWNING_ENTITY.
@@ -698,7 +699,13 @@ add('038', 'dml', 'MERGE INTO ' + T + 'REF_CHANGE_ACTIVITY r USING (SELECT colum
 for (const [p, id] of [['AWS', 'I9cr3HVeG1UFHFdB'], ['DATABRICKS', '0rcPGM1iGZxrWWxV']]) add('038', 'dml', 'UPDATE ' + T + 'REF_TARGET_PLATFORM SET TEAM_WORKFLOW_ID = ' + q(id) + ', PRODUCT_WORKFLOW_ID = ' + q(id) + ' WHERE PLATFORM = ' + q(p));
 add('038', 'dml', 'MERGE INTO ' + T + "MINERVA_CONFIG t USING (SELECT * FROM VALUES ('AWS_RUNNER_ENABLED', 'false'), ('DATABRICKS_RUNNER_ENABLED', 'false')) s(K, V) ON t.CONFIG_KEY = s.K WHEN NOT MATCHED THEN INSERT (CONFIG_KEY, CONFIG_VALUE) VALUES (s.K, s.V)");
 
+// ---- 039 open Databricks for requests (DEC-40, Jamaal 2026-12-10)
+// The intake site accepts Databricks as a team's primary warehouse and approvals hand off to the Databricks
+// Provisioner. Its work waits in PLATFORM_OPERATION until the Databricks sandbox is READY and
+// DATABRICKS_RUNNER_ENABLED is 'true'; neither is changed here.
+add('039', 'dml', 'UPDATE ' + T + "REF_TARGET_PLATFORM SET IS_AVAILABLE = TRUE WHERE PLATFORM = 'DATABRICKS' AND TEAM_WORKFLOW_ID IS NOT NULL AND PRODUCT_WORKFLOW_ID IS NOT NULL");
+
 // 032's retire and rename steps are not re-runnable, so inside n8n only the newest phase runs.
 // The generated .sql files keep every step.
-const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034', '035', '036', '037'];
+const APPLIED = typeof $input === 'undefined' ? [] : ['031', '032', '033', '034', '035', '036', '037', '038'];
 return out.filter(i => !APPLIED.includes(i.json.phase)).map((i, n) => ({ json: { ...i.json, step: n + 1 } }));
