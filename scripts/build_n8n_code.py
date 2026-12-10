@@ -15,7 +15,7 @@ out.mkdir(exist_ok=True)
 # only on their platform branches.
 import re
 extra = {}
-for name in ('platform_records.js', 'naming_aws.js', 'naming_dbx.js'):
+for name in ('platform_records.js', 'naming_aws.js', 'naming_dbx.js', 'dbx_free.js'):
     fp = root / 'n8n/lib' / name
     if fp.exists():
         t = fp.read_text()
