@@ -74,10 +74,14 @@ It refuses any grant to a person. Nothing retries on its own: put a `FAILED` row
 
 ## Turning a platform on
 
-Before opening a platform:
-1. Its sandbox stage must be `READY`.
-2. Its executor must be deployed.
-3. Its runner must be published, with an n8n credential of type **AWS (IAM)** for the platform's invoker user.
-4. `<PLATFORM>_RUNNER_ENABLED` must be `'true'`.
+There are two separate switches (DEC-40).
 
-Then set `IS_AVAILABLE = TRUE` through a logged change (a migration or a reviewed change record). The team and product workflow IDs are already registered (migration 038). Until then the site shows the platform as a preview.
+**Open for requests:** set `IS_AVAILABLE = TRUE` through a logged change (a migration or a reviewed change record). The team and product workflow IDs must be registered first (migration 038). Until then the site shows the platform as a preview. Once it is open, the site accepts it as a primary warehouse and approvals hand off to its Provisioner, which writes the records and queues the work. Databricks is open (migration 039); AWS is not.
+
+**Build:** queued work runs only when:
+1. the sandbox stage is `READY`;
+2. the executor is deployed;
+3. the runner is published with its credential;
+4. `<PLATFORM>_RUNNER_ENABLED` is `'true'`.
+
+`/api/lists` reports `sandboxReady` for each platform. While it is false, the site tells requesters that the sandbox is still being set up and that their objects are built once it is live.
